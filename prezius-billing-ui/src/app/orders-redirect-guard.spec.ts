@@ -1,0 +1,66 @@
+import { inject, TestBed } from '@angular/core/testing';
+import { mockAnalysisBillingService, mockHallmarkingBillingService } from './test/service-mocks';
+import { OrdersRedirectGuard } from './orders-redirect-guard';
+import { AnalysisBillingService } from './services/analysis-billing.service';
+import { HallmarkingBillingService } from './services/hallmarking-billing.service';
+
+describe('OrdersRedirectGuard', (): void => {
+  let service: OrdersRedirectGuard;
+
+  beforeEach((): void => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AnalysisBillingService,
+          useValue: mockAnalysisBillingService
+        },
+        {
+          provide: HallmarkingBillingService,
+          useValue: mockHallmarkingBillingService
+        }
+      ]
+    });
+  });
+
+  beforeEach(inject([OrdersRedirectGuard], (ordersRedirectGuard: OrdersRedirectGuard): void => {
+    const assignMock = jest.fn();
+    delete window.location;
+    window.location = { assign: assignMock as any } as string & Location;
+    service = ordersRedirectGuard;
+  }));
+
+  it('when called canActivate() then set default window location href and return true', done => {
+    expect(window.location.href).toBeUndefined();
+
+    const response: boolean = service.canActivate(null, null);
+    expect(response).toBe(true);
+    expect(window.location.href).toBe(`http://localhost:4200/prezius-order/orders`);
+    done();
+  });
+
+  it('when called canActivate() with analysis order id then set correct window location href and return true', done => {
+    expect(window.location.href).toBeUndefined();
+    const ANALYSIS_ORDER_ID: string = 'a2e8b208-b355-4d18-b53b-c5389d0f0a97';
+    mockAnalysisBillingService.orderId = ANALYSIS_ORDER_ID;
+
+    const response: boolean = service.canActivate(null, null);
+    expect(response).toBe(true);
+    expect(window.location.href).toBe(
+      `http://localhost:4200/prezius-order/analysis-orders/${ANALYSIS_ORDER_ID}/details`
+    );
+    done();
+  });
+
+  it('when called canActivate() with hallmarking order id then set correct window location href and return true', done => {
+    expect(window.location.href).toBeUndefined();
+    const HALLMARKING_ORDER_ID: string = '3c29c561-56cb-4fb8-ac97-74aa7c798d8f';
+    mockHallmarkingBillingService.orderId = HALLMARKING_ORDER_ID;
+
+    const response: boolean = service.canActivate(null, null);
+    expect(response).toBe(true);
+    expect(window.location.href).toBe(
+      `http://localhost:4200/prezius-order/hallmarking-orders/${HALLMARKING_ORDER_ID}/details`
+    );
+    done();
+  });
+});

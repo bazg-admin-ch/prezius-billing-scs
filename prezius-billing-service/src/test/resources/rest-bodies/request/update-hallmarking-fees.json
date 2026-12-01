@@ -1,0 +1,7 @@
+{
+  "onSiteControlHallmarkingFeeHours": 1,
+  "onSiteTransferFeeHours": 1,
+  "transferFixedPrice": true,
+  "packingFeeHours": 1,
+  "additionalContractFee": 1
+}

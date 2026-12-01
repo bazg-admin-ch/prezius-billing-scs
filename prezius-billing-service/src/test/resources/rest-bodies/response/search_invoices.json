@@ -1,0 +1,59 @@
+[
+  {
+    "id": "6404249e-9022-4b8a-87f3-f70d674798f7",
+    "businessId": "240726-PMIS-09-575706",
+    "businessPartner": "Marlène Francine Bouverot",
+    "intermediaryBusinessPartner": "Intermediary Company",
+    "businessPartnerId": "1000131701",
+    "intermediaryBusinessPartnerId": "1000131879",
+    "office": "CDFC",
+    "creationDate": "2024-07-26",
+    "totalCostsWithVat": 61,
+    "billableKind": "ORDER",
+    "invoiceDocumentDeeplink": "https://chartera-output.ch/invoice/123",
+    "status": "REQUESTED",
+    "correctionStatus": null,
+    "invoiceVersion": 1,
+    "items": [
+      {
+        "id": "8ff8579d-f53d-48a6-80ca-8dccff4f68d6",
+        "billableBusinessId": "240724-PMHM-09-334052",
+        "billingType": "HALLMARKING_ORDER",
+        "billableId": "4af56438-2238-4628-9ccb-3087a05550dc",
+        "totalCostsWithVat": 29
+      },
+      {
+        "id": "cda55100-e0f8-42a9-8db8-5663239c9df7",
+        "billableBusinessId": "240724-PMAN-05-884059",
+        "billingType": "ANALYSIS_ORDER",
+        "billableId": "dc1eb57e-725c-4dd8-b201-8791b48620dd",
+        "totalCostsWithVat": 32
+      }
+    ]
+  },
+  {
+    "id": "a0a0d02d-06b5-484d-8014-9035635af9b7",
+    "businessId": "240726-PMIS-05-495936",
+    "businessPartner": "KUMECHANIK GmbH",
+    "intermediaryBusinessPartner": null,
+    "businessPartnerId": "1000078060",
+    "intermediaryBusinessPartnerId": null,
+    "office": "CFEC",
+    "creationDate": "2024-07-26",
+    "totalCostsWithVat": 131.5,
+    "billableKind": "ORDER",
+    "invoiceDocumentDeeplink": "https://chartera-output.ch/invoice/456",
+    "status": "REQUESTED",
+    "correctionStatus": null,
+    "invoiceVersion": 1,
+    "items": [
+      {
+        "id": "f889ffb7-3b5f-4b00-b62c-230f1ec1b7b3",
+        "billableBusinessId": "240726-PMHM-05-386432",
+        "billingType": "HALLMARKING_ORDER",
+        "billableId": "5cbf3b4b-2d59-4f55-86e9-c576867d8087",
+        "totalCostsWithVat": 131.5
+      }
+    ]
+  }
+]

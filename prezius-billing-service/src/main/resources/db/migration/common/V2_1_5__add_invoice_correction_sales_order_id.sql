@@ -1,0 +1,1 @@
+alter table invoice add correction_sales_order_id uuid;

@@ -1,0 +1,32 @@
+{
+  "orderId": "d0a38069-1e17-4429-b751-77ee66fc06ab",
+  "orderBusinessId": "241205-PMAN-01-111999",
+  "snapshot": true,
+  "metals": ["GOLD", "PALLADIUM"],
+  "billingPositions": [
+    {
+      "id": "7f9d1751-71e5-4aa2-bb08-a1cbbe8bb903",
+      "positionId": "f6765289-fdcf-4f15-9472-2c8bdea6a41a",
+      "positionNumber": 1,
+      "price": 34.0,
+      "description": "position description",
+      "overridePrice": 763.4
+    }
+  ],
+  "shippingFee": 2.5,
+  "packingFee": {
+    "totalPrice": 1.0,
+    "hours": 3.0
+  },
+  "totalCostNoVat": 245.0,
+  "totalCostWithVat": 256.3,
+  "vat": {
+    "vatSubjectAmount": 7.6,
+    "vatPercent": 8.1,
+    "vatAmount": 0.9
+  },
+  "analysisType": "CONFORMITY_EVALUATION",
+  "analysisOption": "CLEAN_SOLUTION",
+  "clientReference": "clientReference abc",
+  "costsSummaryDocumentDeeplink": "https://chartera-output.ch/order"
+}

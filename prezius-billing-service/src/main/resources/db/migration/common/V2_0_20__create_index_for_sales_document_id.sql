@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS index_invoice_sales_document_id ON invoice (sales_document_id);

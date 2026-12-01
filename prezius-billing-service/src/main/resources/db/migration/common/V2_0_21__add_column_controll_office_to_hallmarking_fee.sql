@@ -1,0 +1,1 @@
+ALTER TABLE fee ADD COLUMN IF NOT EXISTS control_office VARCHAR;

@@ -1,0 +1,52 @@
+{
+  "orderId": "d0a38069-1e17-4429-b751-77ee66fc06ab",
+  "orderBusinessId": "241205-PHAL-01-111999",
+  "snapshot": false,
+  "billingPositions": [
+    {
+      "id": "7f9d1751-71e5-4aa2-bb08-a1cbbe8bb903",
+      "positionNumber": 1,
+      "goodsType": "JEWELRY",
+      "category": "NORMAL",
+      "silver": true,
+      "gold": true,
+      "platinum": false,
+      "palladium": false,
+      "fineness": "fineness",
+      "batchCount": 5,
+      "pieceCount": 100,
+      "clientReference": "clientReference",
+      "hallmarkingMethod": "MECHANICAL",
+      "pricePerPiece": 3,
+      "price": 34
+    }
+  ],
+  "acceptanceFee": 10.5,
+  "shippingFee": 2.5,
+  "onSiteControlHallmarkingFee": {
+    "totalPrice": 150,
+    "hours": 3
+  },
+  "onSiteTransferFee": {
+    "totalPrice": 100,
+    "hours": 2
+  },
+  "transferFee": 1,
+  "packingFee": {
+    "totalPrice": 75,
+    "hours": 1.5
+  },
+  "complaintControlFee": {
+    "totalPrice": 25,
+    "hours": 0.5
+  },
+  "additionalContractFee": 5,
+  "totalCostNoVat": 403,
+  "totalCostWithVat": 433.63,
+  "vat": {
+    "vatSubjectAmount": 403,
+    "vatPercent": 7.6,
+    "vatAmount": 30.63
+  },
+  "costsSummaryDocumentDeeplink": "https://chartera-output.ch/hallmarking"
+}

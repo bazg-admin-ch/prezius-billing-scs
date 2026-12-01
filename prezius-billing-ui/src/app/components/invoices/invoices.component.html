@@ -1,0 +1,22 @@
+<qd-page [config]="pageConfig$ | async">
+  <qd-section [config]="sectionConfig" (searchQueryStringOutput)="search($event)">
+    @if (filterData$ | async; as filterData) {
+      <qd-filter
+        [filterData]="filterData"
+        (queryStringOutput)="filter($event)"
+        (postBodyOutput)="disableButton($event)"
+      />
+    }
+    @if (isNeOnlyReadUser) {
+      <qd-button-grid>
+        <button (click)="exportCsv()" [disabled]="disableExportCsvButton" qdButton>
+          {{ 'i18n.prezius.billing.exportCsv' | translate }}
+        </button>
+      </qd-button-grid>
+    }
+    <br />
+    @if (treeConfig$ | async; as treeConfig) {
+      <qd-tree data-test-id="e2e-table-tree" [config]="treeConfig" [data]="treeData$ | async" />
+    }
+  </qd-section>
+</qd-page>

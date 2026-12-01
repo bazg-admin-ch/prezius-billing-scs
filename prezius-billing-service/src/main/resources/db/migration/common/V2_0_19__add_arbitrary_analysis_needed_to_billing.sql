@@ -1,0 +1,1 @@
+alter table billing add column arbitrary_analysis_needed boolean;

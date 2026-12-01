@@ -1,0 +1,31 @@
+@if (analysisBilling$ | async) {
+  <qd-page [config]="pageConfig$ | async">
+    <qd-section>
+      <qd-page-tabs [config]="tabsConfig">
+        <qd-page-tab [config]="tabConfig" [formGroup]="formGroup">
+          <qd-section [config]="analysisPositionConfig">
+            <qd-table
+              data-test-id="e2e-table-position-billing"
+              [config]="positionBillingTableConfig"
+              [data]="positionBillingTableData$ | async"
+            />
+          </qd-section>
+          <qd-section [config]="additionalFeesConfig$ | async">
+            <qd-table
+              data-test-id="e2e-table-additional-fees"
+              [config]="additionalFeesTableConfig"
+              [data]="additionalFeesTableData$ | async"
+            />
+          </qd-section>
+          <qd-section [config]="billingsRecapConfig$ | async">
+            <qd-table
+              data-test-id="e2e-table-summary"
+              [config]="summaryTableConfig"
+              [data]="summaryTableData$ | async"
+            />
+          </qd-section>
+        </qd-page-tab>
+      </qd-page-tabs>
+    </qd-section>
+  </qd-page>
+}

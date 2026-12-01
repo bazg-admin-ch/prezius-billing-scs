@@ -1,0 +1,42 @@
+publiccodeYmlVersion: 0.4.0
+name: prezius-billing-scs
+url: https://github.com/bazg-admin-ch/prezius-billing-scs
+softwareVersion: "0.3.0"
+platforms:
+  - web
+categories:
+  - billing-and-invoicing
+developmentStatus: development
+softwareType: standalone/web
+description:
+  en:
+    shortDescription: Fee and invoice management for precious-metal analysis and hallmarking services in Prezius.
+    longDescription: >-
+      Prezius Billing manages fees and invoices arising from precious-metal control
+      services at the Swiss Federal Office for Customs and Border Security. It provides
+      analysis and hallmarking billing summaries, lets authorised staff adjust fees and
+      create manual invoice items, and supports invoice search and cancellation. REST
+      interfaces and messaging integrations connect billing data to the wider Prezius
+      order-processing and financial workflows. The repository includes the staff web
+      interface and backend service.
+    features:
+      - Retrieve analysis and hallmarking billing summaries and adjust fees
+      - Create manual invoice items
+      - Search and cancel invoices
+legal:
+  license: Apache-2.0
+  mainCopyrightOwner: Bundesamt für Zoll und Grenzsicherheit BAZG
+  repoOwner: Bundesamt für Zoll und Grenzsicherheit BAZG
+maintenance:
+  type: internal
+  contacts:
+    - name: ALVA
+      email: alva@bazg.admin.ch
+localisation:
+  localisationReady: true
+  availableLanguages:
+    - de
+    - fr
+    - it
+    - en
+releaseDate: "2026-11-24"

@@ -1,0 +1,89 @@
+<qd-dialog data-test-id="e2e-external-invoice-form-dialog">
+  <qd-page-info-banner data-test-id="e2e-external-invoice-info-banner" [config]="infoBannerConfig" />
+  <form [formGroup]="form" [qdColumn]="4" [qdColumns]="4">
+    <qd-input data-test-id="e2e-input-external-name" formControlName="name" [config]="nameConfig" [qdColumn]="4" />
+    <qd-input
+      data-test-id="e2e-input-external-address-street"
+      formControlName="addressStreet"
+      [config]="addressStreetConfig"
+      [qdColumn]="3"
+    />
+    <qd-input
+      data-test-id="e2e-input-external-address-street-number"
+      formControlName="addressStreetNumber"
+      [config]="addressStreetNumberConfig"
+      [qdColumn]="1"
+    />
+    <qd-input
+      data-test-id="e2e-input-external-zip-code"
+      formControlName="zipCode"
+      [config]="zipCodeConfig"
+      [qdColumn]="1"
+    />
+    <qd-input data-test-id="e2e-input-external-city" formControlName="city" [config]="cityConfig" [qdColumn]="3" />
+    <qd-dropdown
+      data-test-id="e2e-input-external-country"
+      formControlName="countryCode"
+      [config]="countryConfig"
+      [qdColumn]="2"
+    />
+    <qd-dropdown
+      data-test-id="e2e-input-external-correspondence-language"
+      formControlName="correspondenceLanguage"
+      [config]="languageConfig"
+      [qdColumn]="2"
+    />
+    <qd-dropdown
+      data-test-id="e2e-input-control-office"
+      formControlName="controlOffice"
+      [config]="controlOfficeConfig"
+      [qdColumn]="2"
+    />
+    <qd-input
+      data-test-id="e2e-input-reference"
+      formControlName="billableBusinessId"
+      [config]="referenceConfig"
+      [qdColumn]="2"
+    />
+  </form>
+
+  <qd-button-grid>
+    <button
+      data-test-id="e2e-btn-add-position"
+      qdButton
+      type="button"
+      color="secondary"
+      (click)="openAddPositionDialog()"
+    >
+      {{ 'i18n.prezius.billing.manual_invoice.position.add_title' | translate }}
+    </button>
+  </qd-button-grid>
+
+  <qd-table
+    data-test-id="e2e-external-invoice-positions-table"
+    [config]="positionsTableConfig"
+    [data]="positionsTableData"
+  />
+
+  <qd-dialog-action>
+    <button
+      data-test-id="e2e-btn-cancel-external-invoice"
+      qdButton
+      type="button"
+      color="secondary"
+      (click)="closeDialog()"
+    >
+      {{ 'i18n.prezius.billing.action.cancel' | translate }}
+    </button>
+    <button
+      data-test-id="e2e-btn-save-external-invoice"
+      qdButton
+      type="submit"
+      color="primary"
+      (click)="saveInvoice()"
+      [disabled]="isSaveDisabled"
+    >
+      {{ 'i18n.prezius.billing.external_invoice.submit' | translate }}
+    </button>
+  </qd-dialog-action>
+</qd-dialog>

@@ -1,0 +1,1 @@
+ALTER TABLE analysis_billing_position ADD COLUMN IF NOT EXISTS position_id UUID;

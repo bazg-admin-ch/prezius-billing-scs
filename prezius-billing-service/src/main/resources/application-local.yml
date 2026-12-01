@@ -1,0 +1,88 @@
+spring:
+  flyway:
+    locations: classpath:db/migration/common, classpath:db/migration/postgresql
+  datasource:
+    url: jdbc:postgresql://localhost:5832/prezius-billing-service-db-local
+    username: prezius
+    password: secret
+  security:
+    oauth2:
+      client:
+        registration:
+          prezius-billing-scs:
+            client-id: "prezius-client"
+            client-secret: "secret"
+            authorization-grant-type: "client_credentials"
+            provider: "default-provider"
+        provider:
+          default-provider:
+            issuer-uri: "${jeap.security.oauth2.resourceserver.authorization-server.issuer}"
+
+server:
+  port: 8084
+
+frontend:
+  applicationUrl: http://localhost:4203${server.servlet.context-path}
+  mockPams: true
+  pamsEnvironment: REF
+
+jeap:
+  reaction:
+    observer:
+      enabled: false
+  messaging:
+    kafka:
+      systemName: PREZIUS
+      serviceName: ${spring.application.name}
+      errorTopicName: prezius-messageprocessing-failed
+      bootstrapServers: "http://localhost:9092"
+      schemaRegistryUrl: "http://localhost:7781"
+      username: user
+      password: user-secret
+      securityProtocol: SASL_PLAINTEXT
+      set-compatibility-mode-none: true
+  security:
+    oauth2:
+      resourceserver:
+        authorization-server:
+          issuer: "http://localhost:8181"
+          jwk-set-uri: "${jeap.security.oauth2.resourceserver.authorization-server.issuer}/.well-known/jwks.json"
+        system-name: "prezius"
+  swagger:
+    status: open
+  monitor:
+    actuator:
+      user: actuator
+      password: "{noop}secret"
+    prometheus:
+      user: prometheus
+      password: "{noop}secret"
+
+datahub:
+  base-url: "http://localhost:9999"
+
+adapter:
+  datahub:
+    api-url: "${datahub.base-url}/api/v4/businesspartner"
+    business-partner-role-emk-code: "ZKH16"
+  prezius:
+    hallmarking:
+      api-url: "http://localhost:8083/prezius-hallmarking"
+    validation:
+      api-url: "http://localhost:8082/prezius-validation"
+    order:
+      api-url: "http://localhost:8081/prezius-order"
+    analysis:
+      api-url: "http://localhost:8069/prezius-analysis"
+    register:
+      api-url: "http://localhost:8690/prezius-register"
+  chartera-output:
+    ui-base-url: "http://localhost:9999/chartera-output"
+prezius-urls:
+  analysis-service-root-url: http://localhost:4269/prezius-analysis/
+  reporting-service-root-url: http://localhost:4206/prezius-reporting/
+  application-service-root-url: http://localhost:4297/prezius-application/
+  matchmaking-service-root-url: http://localhost:4221/prezius-matchmaking/
+  register-service-root-url: http://localhost:4290/prezius-register/
+  order-service-root-url: http://localhost:4200/prezius-order/
+  audit-service-root-url: http://localhost:4265/prezius-audit/

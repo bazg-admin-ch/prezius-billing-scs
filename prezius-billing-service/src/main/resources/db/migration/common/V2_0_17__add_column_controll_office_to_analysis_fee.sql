@@ -1,0 +1,1 @@
+ALTER TABLE analysis_fee ADD COLUMN IF NOT EXISTS control_office VARCHAR NOT NULL;

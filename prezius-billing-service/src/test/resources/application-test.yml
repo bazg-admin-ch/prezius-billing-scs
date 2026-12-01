@@ -1,0 +1,79 @@
+frontend:
+  applicationUrl: http://localhost:4200${server.servlet.context-path}
+
+jeap:
+  reaction:
+    observer:
+      enabled: false
+  messaging:
+    kafka:
+      username: user
+      password: user-secret
+      securityProtocol: PLAINTEXT
+      publishWithoutContractAllowed: true
+      consumeWithoutContractAllowed: true
+  security:
+    oauth2:
+      resourceserver:
+        authorization-server:
+          issuer: "http://localhost:8181"
+          jwk-set-uri: "${jeap.security.oauth2.resourceserver.authorization-server.issuer}/.well-known/jwks.json"
+        system-name: "prezius"
+
+spring:
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: "jdbc:h2:mem:prezius_db"
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    show-sql: false
+    generate-ddl: false
+    database-platform: org.hibernate.dialect.H2Dialect
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        default_schema: PUBLIC
+  flyway:
+    locations: classpath:db/migration/common, classpath:db/migration/h2
+
+prezius:
+  business-partners:
+    relationships:
+      # BAUMET AG
+      - businessPartnerId: "1000131417"
+        intermediaries:
+          - "1000131412" # Altersheim Mels
+          - "1000131422" # Benita Edel
+      # Benita Edel
+      - businessPartnerId: "1000131422"
+        intermediaries:
+          - "1000131412" # Altersheim Mels
+    certified-material-contracts:
+      - "1000131417" # Baumet AG
+      - "1000131412" # Altersheim Mels
+    client-hallmarking-location-contracts:
+      - "1000131417" # Baumet AG
+
+adapter:
+  datahub:
+    api-url: "http://localhost:9999/api/v4/businesspartner"
+    business-partner-role-emk-code: "ZKH16"
+  prezius:
+    base-url: "http://localhost:8888"
+  chartera-output:
+    ui-base-url: "https://test-chartera-output.example.com"
+
+prezius-urls:
+  analysis-service-root-url: http://localhost:4269/prezius-analysis/
+  reporting-service-root-url: http://localhost:4206/prezius-reporting/
+  application-service-root-url: http://localhost:4297/prezius-application/
+  matchmaking-service-root-url: http://localhost:4221/prezius-matchmaking/
+  register-service-root-url: http://localhost:4290/prezius-register/
+  order-service-root-url: http://localhost:4200/prezius-order/
+  audit-service-root-url: http://localhost:4265/prezius-audit/
+
+
+# TLS enabled only for AWS
+jeap.web.tls.enabled: false

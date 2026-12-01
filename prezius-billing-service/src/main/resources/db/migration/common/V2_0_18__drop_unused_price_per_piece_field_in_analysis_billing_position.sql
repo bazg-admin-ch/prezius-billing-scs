@@ -1,0 +1,1 @@
+alter table analysis_billing_position drop column if exists price_per_piece;

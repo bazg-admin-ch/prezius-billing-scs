@@ -1,0 +1,1 @@
+ALTER TABLE invoice_item ADD COLUMN IF NOT EXISTS created_at TIMESTAMP;

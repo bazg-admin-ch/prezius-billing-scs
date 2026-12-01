@@ -1,0 +1,269 @@
+openapi: 3.0.1
+info:
+  version: 1.0.1
+  title: Prezius Billing Service
+  description: Public API for Prezius Billing Service
+  contact:
+    name: jEAP
+    url: https://confluence.example.com/display/BLUE/
+    email: jEAP-Community@bit.admin.ch
+externalDocs:
+  description: Blueprint Microservices in Confluence
+  url: https://confluence.example.com/display/JEAP/Blueprint+Microservices
+servers:
+  - url: http://localhost:8690/prezius-billing
+    description: Generated server url
+tags:
+  - name: Get Analysis Fee Summary
+  - name: Get Hallmarking Fee Summary
+paths:
+  /api/public/analysis-orders/fee-summary:
+    post:
+      tags:
+        - Get Analysis Fee Summary
+      summary: The endpoint provides a fee summary for an analysis order
+      operationId: createAnalysisFeeSummary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisFeeSummaryRequestDto'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisFeeSummaryResponseDto'
+  /api/public/hallmarking-orders/fee-summary:
+    post:
+      tags:
+        - Get Hallmarking Fee Summary
+      summary: The endpoint provides a fee summary for a hallmarking order
+      operationId: createHallmarkingFeeSummary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HallmarkingFeeSummaryRequestDto'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HallmarkingFeeSummaryResponseDto'
+
+components:
+  schemas:
+    HallmarkingFeeSummaryResponseDto:
+      type: object
+      properties:
+        totalCostWithVat:
+          type: number
+        furtherFees:
+          type: boolean
+        positionCosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PositionCostDto'
+
+    PositionCostDto:
+      type: object
+      properties:
+        positionId:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        pieceCount:
+          type: integer
+          format: int32
+        pricePerPiece:
+          type: number
+        totalPrice:
+          type: number
+
+    HallmarkingFeeSummaryRequestDto:
+      type: object
+      properties:
+        orderInput:
+          $ref: '#/components/schemas/OrderInput'
+        complaintInput:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComplaintInput'
+        hallmarkingsPerPositionInput:
+          type: object
+          format: uuid
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/HallmarkingInput'
+
+    ComplaintInput:
+      type: object
+      properties:
+        complaintId:
+          type: string
+          format: uuid
+        positionId:
+          type: string
+          format: uuid
+        immediateCompliance:
+          type: boolean
+        contestedBatchCount:
+          type: integer
+          format: int32
+        contestedPieceCount:
+          type: integer
+          format: int32
+
+    HallmarkingInput:
+      type: object
+      properties:
+        hallmarkingType:
+          type: string
+          enum:
+            - SINGLE_SWISS
+            - SINGLE_INTERNATIONAL
+            - DOUBLE
+        hallmarkingMethod:
+          type: string
+          enum:
+            - MECHANICAL
+            - LASER
+
+    OrderInput:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        orderBusinessId:
+          type: string
+        businessPartnerId:
+          type: string
+        hallmarkingLocation:
+          type: string
+          enum:
+            - OFFICE
+            - CLIENT_AT_OFFICE
+            - CLIENT
+        certifiedMaterial:
+          type: boolean
+        positionsInput:
+          type: array
+          items:
+            $ref: '#/components/schemas/PositionInput'
+
+    PositionInput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        batchCount:
+          type: integer
+          format: int32
+        pieceCount:
+          type: integer
+          format: int32
+        number:
+          type: integer
+          format: int32
+        goodsType:
+          type: string
+          enum:
+            - JEWELRY
+            - WATCH_CASE
+            - NO_CONTROL
+        ag:
+          type: boolean
+        au:
+          type: boolean
+        pd:
+          type: boolean
+        pt:
+          type: boolean
+        deliveryCost:
+          type: number
+
+    AnalysisFeeSummaryRequestDto:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        businessPartnerId:
+          type: string
+        intermediaryBusinessPartnerId:
+          type: string
+        analysisType:
+          type: string
+          enum: [ CONFORMITY_EVALUATION, DETERMINATION_ON_SAMPLES, DETERMINATION_ON_MELTING_POINT, CONFORMITY_EVALUATION_COATING, SAMPLES_FROM_HALLMARKING, SAMPLES_FROM_OTHER_PROCESSES, EXPERTISE_ON_FINISHED_GOODS, DETERMINATION_COMPOSITION_WITH_LAYERS ]
+        analysisOption:
+          type: string
+          enum: [ FUSED_LEAD_PATH, CLEAN_SOLUTION, CONTAMINATED_SOLUTION, OTHER_METHOD ]
+        arbitraryAnalysisNeeded:
+          type: boolean
+        au:
+          type: boolean
+        ag:
+          type: boolean
+        pt:
+          type: boolean
+        pd:
+          type: boolean
+        clientReference:
+          type: string
+          example: reference
+        positionsInput:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalysisPositionInput'
+
+    AnalysisPositionInput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        description:
+          type: string
+        deliveryCost:
+          type: number
+        analysisFeeHours:
+          type: number
+          example: 2.25
+
+    AnalysisFeeSummaryResponseDto:
+      type: object
+      properties:
+        totalCostWithVat:
+          type: number
+        furtherFees:
+          type: boolean
+        positionCosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalysisPositionCostDto'
+
+    AnalysisPositionCostDto:
+      type: object
+      properties:
+        positionId:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        totalCosts:
+          type: number
+          example: 56.7

@@ -1,0 +1,1158 @@
+openapi: 3.1.0
+info:
+  title: Prezius Billing Service
+  description: REST API for Prezius Billing Service
+  contact:
+    name: jEAP
+    url: https://confluence.example.com/display/BLUE/
+    email: jEAP-Community@bit.admin.ch
+  version: 1.0.0
+servers:
+  - url: https://prezius-ref.example.com/prezius-billing
+    description: Generated server url
+security:
+  - OIDC: []
+paths:
+  /ui-api/manual-invoice-items:
+    post:
+      summary: Create a manual invoice item
+      description: >
+        Creates a new InvoiceItem of type MANUAL including its positions.
+        An Invoice is created immediately (1:1).
+      operationId: createManualInvoiceItem
+      tags:
+        - ManualInvoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - billableBusinessId
+                - controlOffice
+                - positions
+              properties:
+                businessPartnerId:
+                  type: string
+                  description: Identifier of the business partner. Exactly one of businessPartnerId or externalRecipient must be provided.
+                  example: "1000143862"
+                externalRecipient:
+                  $ref: "#/components/schemas/ExternalInvoiceRecipientRequestDto"
+                billableBusinessId:
+                  type: string
+                  description: Business reference shown in UI
+                  example: "MANUAL-2025-001"
+                controlOffice:
+                  $ref: "#/components/schemas/ControlOffice"
+                positions:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required:
+                      - feeRubric
+                      - costNoVat
+                    properties:
+                      feeRubric:
+                        $ref: "#/components/schemas/FeeRubric"
+                      costNoVat:
+                        type: number
+                        format: decimal
+                        minimum: 0
+                        description: Amount without VAT
+                        example: 150.00
+      responses:
+        "204":
+          description: Manual invoice item successfully created
+  /ui-api/countries:
+    get:
+      summary: Get supported invoice recipient countries
+      description: Returns the currently supported ISO 3166-1 alpha-2 country codes derived from the backend country catalogue. The same catalogue is used to validate country codes when creating external invoices. The UI resolves translated country names using its i18n resources. Requires the billing read permission.
+      operationId: getCountries
+      tags:
+        - Countries
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                uniqueItems: true
+                items:
+                  $ref: "#/components/schemas/CountryCode"
+                example:
+                  - CH
+                  - DE
+                  - FR
+                  - LI
+        "401":
+          description: Authentication required or bearer token invalid
+        "403":
+          description: No billing read permission
+  /api/ui/orders/{orderId}/analysis-positions/{positionId}/fees:
+    put:
+      tags:
+        - Update an analysis position fee
+      summary: Updates an analysis position fee
+      operationId: updateAnalysisPositionFee
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: positionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAnalysisPositionFeeFeeRequestDto"
+        required: true
+      responses:
+        "204":
+          description: No Content
+  /api/ui/orders/{orderId}/analysis-fees:
+    put:
+      tags:
+        - Update an analysis fee
+      summary: Updates an analysis fee
+      operationId: updateAnalysisFee
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAnalysisFeeRequestBodyUiRestDto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateAnalysisFeeResponseBodyUiRestDto"
+  /api/ui/hallmarking-orders/{orderId}/fees:
+    put:
+      tags:
+        - Update hallmarking fee
+      summary: Update hallmarking fee
+      operationId: update
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HallmarkingFeeUpdateRequestDto"
+        required: true
+      responses:
+        "200":
+          description: OK
+  /api/ui/service-urls:
+    get:
+      tags:
+        - Service URLs UI API
+      summary: Get URLs of related services
+      operationId: getServiceUrls
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUrlsResponseDto"
+  /api/ui/orders/{orderType}/{orderBusinessId}/id:
+    get:
+      tags:
+        - Get orderId by orderBusinessId UI API
+      summary: Get orderId by orderBusinessId
+      operationId: getByOrderBusinessId
+      parameters:
+        - name: orderType
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/OrderType"
+        - name: orderBusinessId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetOrderIdResponseDto"
+  /api/ui/offices:
+    get:
+      tags:
+        - Control office API
+      summary: Get all control offices
+      operationId: getControlOffices
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ControlOffice"
+  /ui-api/invoices/{invoiceId}/cancel-transition:
+    post:
+      summary: Cancel an invoice
+      description: >
+        Cancels an invoice by transitioning its status to CANCELLED.
+        If the invoice cannot be cancelled due to its current status, a 409 is returned.
+      operationId: cancelInvoice
+      tags:
+        - Invoice
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          description: Invoice identifier
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+                  description: Optional cancellation reason for audit/logging
+                  example: "DATA_CORRECTION"
+      responses:
+        "204":
+          description: Invoice successfully cancelled
+  /ui-api/invoices:
+    get:
+      tags:
+        - Search invoices
+      summary: Search all invoices
+      operationId: searchInvoices
+      parameters:
+        - name: filter
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SearchInvoiceResponseItemDto"
+  /api/ui/hallmarking-orders/{orderId}/billings:
+    get:
+      tags:
+        - Get hallmarking billing
+      summary: Returns or generates billing snapshot by orderId
+      operationId: getHallmarkingBilling
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetHallmarkingBillingResponseDto"
+  /api/ui/features:
+    get:
+      tags:
+        - Endpoints for features
+      summary: Returns the feature states.
+      operationId: getFeatureFlags
+      parameters:
+        - name: format
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Format"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: boolean
+  /api/ui/businesspartners:
+    get:
+      tags:
+        - Business Partner API
+      summary: Get all business partners
+      operationId: getBusinessPartners
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BusinessPartnerUiRestDto"
+  /api/ui/analysis-orders/{orderId}/billings:
+    get:
+      tags:
+        - Get analysis billing
+      summary: Returns or generates billing snapshot by orderId
+      operationId: getAnalysisBilling
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetAnalysisBillingResponseDto"
+components:
+  schemas:
+    FeeRubric:
+      type: string
+      description: Manual billing fee rubric
+      enum:
+        - HALLMARKING
+        - ANALYSIS_AND_EXPERTISE_NO_VAT
+        - ANALYSIS_AND_EXPERTISE_WITH_VAT
+        - OTHER_SERVICES_NO_VAT
+        - OTHER_SERVICES_WITH_VAT
+        - SHIPPING_FEES_NO_VAT
+        - SHIPPING_FEES_WITH_VAT
+        - REGISTRATION_RENEWAL_MARK
+        - REGISTRATION_RENEWAL_MELTERS_LICENCE
+        - PROFESSIONAL_LICENSE_TRADER
+        - BANK_TRADE_FEES
+        - PURCHASE_MELTING_GOODS
+        - COURSE_FEES
+        - IMPORT_EXPORT_CONTROL
+        - MARKET_SURVEILLANCE
+    ControlOffice:
+      type: string
+      enum:
+        - BAZG
+        - ZEMK
+        - BIEC
+        - NOIC
+        - VSGC
+        - CFEC
+        - GDPC
+        - ZFHC
+        - BASC
+        - CDFC
+    CountryCode:
+      type: string
+      description: >
+        An ISO 3166-1 alpha-2 country code. The syntax constraint does not
+        establish whether a code is supported. The backend validates
+        membership in its country catalogue. Use this schema for both
+        country choices and external invoice recipient input.
+      minLength: 2
+      maxLength: 2
+      pattern: "^[A-Z]{2}$"
+      example: CH
+    ExternalInvoiceRecipientRequestDto:
+      type: object
+      description: >
+        Actual recipient of an invoice for a person or company not
+        registered in Prezius. Stored as an invoice-owned snapshot.
+        The technical CPD business partner ID is determined server-side
+        and must not be supplied in this object.
+      required:
+        - name
+        - addressStreet
+        - addressStreetNumber
+        - zipCode
+        - city
+        - countryCode
+        - correspondenceLanguage
+      properties:
+        name:
+          type: string
+          description: Recipient's person or company name.
+          example: "Anna Brunner"
+        addressStreet:
+          type: string
+          description: Street name.
+          example: "Musterstrasse"
+        addressStreetNumber:
+          type: string
+          description: Street number.
+          example: "12"
+        zipCode:
+          type: string
+          description: >
+            Postal code as text to preserve leading zeros
+            and support alphanumeric zip codes.
+          example: "0300"
+        city:
+          type: string
+          example: "Bern"
+        countryCode:
+          $ref: "#/components/schemas/CountryCode"
+        correspondenceLanguage:
+          type: string
+          pattern: "^[a-z]{2}$"
+          description: >
+            ISO 639-1 correspondence language code.
+            Must be supported by the invoicing integration.
+          example: "de"
+    Format:
+      type: string
+      enum:
+        - DEFAULT
+        - ALL_ENABLED
+        - ALL_DISABLED
+      default: DEFAULT
+    OrderType:
+      type: string
+      enum:
+        - HALLMARKING
+        - ANALYSIS
+    UpdateAnalysisPositionFeeFeeRequestDto:
+      type: object
+      properties:
+        overridePrice:
+          type: number
+    UpdateAnalysisFeeRequestBodyUiRestDto:
+      type: object
+      properties:
+        packingFeeHours:
+          type: number
+    UpdateAnalysisFeeResponseBodyUiRestDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        packingFeeHours:
+          type: number
+    HallmarkingFeeUpdateRequestDto:
+      type: object
+      properties:
+        onSiteControlHallmarkingFeeHours:
+          type: number
+        onSiteTransferFeeHours:
+          type: number
+        transferFixedPrice:
+          type: boolean
+        packingFeeHours:
+          type: number
+        additionalContractFee:
+          type: number
+    PajarInvoicePaidEventRequest:
+      type: object
+      properties:
+        externalInvoiceId:
+          type: string
+          minLength: 1
+        paidAt:
+          type: string
+          format: date-time
+      required:
+        - externalInvoiceId
+    HallmarkingFeeSummaryResponseDto:
+      type: object
+      properties:
+        totalCostWithVat:
+          type: number
+        furtherFees:
+          type: boolean
+        positionCosts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PositionCostDto"
+    PositionCostDto:
+      type: object
+      properties:
+        positionId:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        pieceCount:
+          type: integer
+          format: int32
+        pricePerPiece:
+          type: number
+        totalPrice:
+          type: number
+    ComplaintInput:
+      type: object
+      properties:
+        complaintId:
+          type: string
+          format: uuid
+        positionId:
+          type: string
+          format: uuid
+        immediateCompliance:
+          type: boolean
+        contestedBatchCount:
+          type: integer
+          format: int32
+        contestedPieceCount:
+          type: integer
+          format: int32
+    HallmarkingFeeSummaryRequestDto:
+      type: object
+      properties:
+        orderInput:
+          $ref: "#/components/schemas/OrderInput"
+        complaintInput:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComplaintInput"
+        hallmarkingsPerPositionInput:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: "#/components/schemas/HallmarkingInput"
+    HallmarkingInput:
+      type: object
+      properties:
+        hallmarkingType:
+          type: string
+          enum:
+            - SINGLE_SWISS
+            - SINGLE_INTERNATIONAL
+            - DOUBLE
+        hallmarkingMethod:
+          type: string
+          enum:
+            - MECHANICAL
+            - LASER
+    OrderInput:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        orderBusinessId:
+          type: string
+        businessPartnerId:
+          type: string
+        hallmarkingLocation:
+          type: string
+          enum:
+            - OFFICE
+            - CLIENT_AT_OFFICE
+            - CLIENT
+        certifiedMaterial:
+          type: boolean
+        positionsInput:
+          type: array
+          items:
+            $ref: "#/components/schemas/PositionInput"
+    PositionInput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        batchCount:
+          type: integer
+          format: int32
+        pieceCount:
+          type: integer
+          format: int32
+        number:
+          type: integer
+          format: int32
+        goodsType:
+          type: string
+          enum:
+            - JEWELRY
+            - WATCH_CASE
+            - NO_CONTROL
+        ag:
+          type: boolean
+        au:
+          type: boolean
+        pd:
+          type: boolean
+        pt:
+          type: boolean
+        deliveryCost:
+          type: number
+    AnalysisFeeSummaryResponseDto:
+      type: object
+      properties:
+        totalCostWithVat:
+          type: number
+        furtherFees:
+          type: boolean
+        positionCosts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalysisPositionCostDto"
+    AnalysisPositionCostDto:
+      type: object
+      properties:
+        positionId:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        totalCosts:
+          type: number
+          example: 56.7
+    AnalysisFeeSummaryRequestDto:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        businessPartnerId:
+          type: string
+        intermediaryBusinessPartnerId:
+          type: string
+        analysisType:
+          type: string
+          enum:
+            - CONFORMITY_EVALUATION
+            - DETERMINATION_ON_SAMPLES
+            - DETERMINATION_ON_MELTING_POINT
+            - CONFORMITY_EVALUATION_COATING
+            - SAMPLES_FROM_HALLMARKING
+            - SAMPLES_FROM_OTHER_PROCESSES
+            - EXPERTISE_ON_FINISHED_GOODS
+            - DETERMINATION_COMPOSITION_WITH_LAYERS
+        analysisOption:
+          type: string
+          enum:
+            - FUSED_LEAD_PATH
+            - CLEAN_SOLUTION
+            - CONTAMINATED_SOLUTION
+            - OTHER_METHOD
+        arbitraryAnalysisNeeded:
+          type: boolean
+        au:
+          type: boolean
+        ag:
+          type: boolean
+        pt:
+          type: boolean
+        pd:
+          type: boolean
+        clientReference:
+          type: string
+          example: reference
+        positionsInput:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalysisPositionInput"
+    AnalysisPositionInput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        description:
+          type: string
+        deliveryCost:
+          type: number
+        analysisFeeHours:
+          type: number
+          example: 2.25
+    ServiceUrlsResponseDto:
+      type: object
+      properties:
+        preziusAnalysisServiceBaseUrl:
+          type: string
+        preziusOrderServiceBaseUrl:
+          type: string
+        preziusReportingServiceBaseUrl:
+          type: string
+        preziusApplicationServiceBaseUrl:
+          type: string
+        preziusRegisterServiceBaseUrl:
+          type: string
+        preziusMatchmakingServiceBaseUrl:
+          type: string
+        preziusAuditServiceBaseUrl:
+          type: string
+    GetOrderIdResponseDto:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+    InvoiceItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        billableBusinessId:
+          type: string
+        billableId:
+          type: string
+          format: uuid
+        billingType:
+          type: string
+          enum:
+            - HALLMARKING_ORDER
+            - ANALYSIS_ORDER
+            - APPLICATION
+            - REGISTRATION
+            - MANUAL
+        totalCostsWithVat:
+          type: number
+    SearchInvoiceResponseItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        businessId:
+          type: string
+        businessPartner:
+          type: string
+        intermediaryBusinessPartner:
+          type: string
+        status:
+          type: string
+        businessPartnerId:
+          type: string
+        intermediaryBusinessPartnerId:
+          type: string
+        office:
+          $ref: "#/components/schemas/ControlOffice"
+        creationDate:
+          type: string
+          format: date
+        totalCostsWithVat:
+          type: number
+        billableKind:
+          type: string
+          enum:
+            - APPLICATION
+            - REGISTRATION
+            - ORDER
+            - MANUAL
+        invoiceDocumentDeeplink:
+          type: string
+        correctionStatus:
+          type: string
+          nullable: true
+          enum:
+            - REQUESTED
+            - SALES_ORDER_CREATED
+            - REJECTED
+        invoiceVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceItemDto"
+      required:
+        - invoiceVersion
+    BillingPositionDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        positionNumber:
+          type: integer
+          format: int32
+        goodsType:
+          type: string
+          enum:
+            - JEWELRY
+            - WATCH_CASE
+            - NO_CONTROL
+        category:
+          type: string
+          enum:
+            - NORMAL
+            - MIX
+            - MULTI
+        silver:
+          type: boolean
+        gold:
+          type: boolean
+        platinum:
+          type: boolean
+        palladium:
+          type: boolean
+        fineness:
+          type: string
+        batchCount:
+          type: integer
+          format: int32
+        pieceCount:
+          type: integer
+          format: int32
+        clientReference:
+          type: string
+        hallmarkingMethod:
+          type: string
+          enum:
+            - MECHANICAL
+            - LASER
+            - BOTH
+        pricePerPiece:
+          type: number
+        price:
+          type: number
+    GetHallmarkingBillingResponseDto:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        orderBusinessId:
+          type: string
+        snapshot:
+          type: boolean
+        billingPositions:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingPositionDto"
+        acceptanceFee:
+          type: number
+        shippingFee:
+          type: number
+        onSiteControlHallmarkingFee:
+          $ref: "#/components/schemas/HourlyRatePriceDto"
+        onSiteTransferFee:
+          $ref: "#/components/schemas/HourlyRatePriceDto"
+        transferFee:
+          type: number
+        packingFee:
+          $ref: "#/components/schemas/HourlyRatePriceDto"
+        complaintControlFee:
+          $ref: "#/components/schemas/HourlyRatePriceDto"
+        additionalContractFee:
+          type: number
+        totalCostNoVat:
+          type: number
+        totalCostWithVat:
+          type: number
+        vat:
+          $ref: "#/components/schemas/VatDto"
+        costsSummaryDocumentDeeplink:
+          type: string
+    HourlyRatePriceDto:
+      type: object
+      properties:
+        totalPrice:
+          type: number
+        hours:
+          type: number
+    VatDto:
+      type: object
+      properties:
+        vatSubjectAmount:
+          type: number
+        vatPercent:
+          type: number
+        vatAmount:
+          type: number
+    BusinessPartnerUiRestDto:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    AnalysisBillingPositionDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        positionId:
+          type: string
+          format: uuid
+        positionNumber:
+          type: integer
+          format: int32
+        price:
+          type: number
+        description:
+          type: string
+        overridePrice:
+          type: number
+    GetAnalysisBillingResponseDto:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        orderBusinessId:
+          type: string
+        snapshot:
+          type: boolean
+        billingPositions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalysisBillingPositionDto"
+        metals:
+          type: array
+          items:
+            type: string
+            enum:
+              - GOLD
+              - SILVER
+              - PLATINUM
+              - PALLADIUM
+        shippingFee:
+          type: number
+        packingFee:
+          $ref: "#/components/schemas/HourlyRatePriceDto"
+        totalCostNoVat:
+          type: number
+        totalCostWithVat:
+          type: number
+        vat:
+          $ref: "#/components/schemas/VatDto"
+        analysisType:
+          type: string
+          enum:
+            - CONFORMITY_EVALUATION
+            - DETERMINATION_ON_SAMPLES
+            - DETERMINATION_ON_MELTING_POINT
+            - CONFORMITY_EVALUATION_COATING
+            - SAMPLES_FROM_HALLMARKING
+            - SAMPLES_FROM_OTHER_PROCESSES
+            - EXPERTISE_ON_FINISHED_GOODS
+            - DETERMINATION_COMPOSITION_WITH_LAYERS
+        analysisOption:
+          type: string
+          enum:
+            - FUSED_LEAD_PATH
+            - CLEAN_SOLUTION
+            - CONTAMINATED_SOLUTION
+            - OTHER_METHOD
+        clientReference:
+          type: string
+        costsSummaryDocumentDeeplink:
+          type: string
+    InvoicePublicRestDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        businessId:
+          type: string
+        businessPartnerId:
+          type: string
+        intermediaryBusinessPartnerId:
+          type: string
+        office:
+          $ref: "#/components/schemas/ControlOffice"
+    GetFinalizedHallmarkingBillingResponseDto:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        orderBusinessId:
+          type: string
+        office:
+          $ref: "#/components/schemas/ControlOffice"
+        businessPartnerId:
+          type: string
+        intermediaryBusinessPartnerId:
+          type: string
+        billingPositions:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingPositionDto"
+        acceptanceFee:
+          type: number
+        shippingFee:
+          type: number
+        onSiteControlHallmarkingFee:
+          $ref: "#/components/schemas/HourlyRatePriceDto"
+        onSiteTransferFee:
+          $ref: "#/components/schemas/HourlyRatePriceDto"
+        transferFee:
+          type: number
+        packingFee:
+          $ref: "#/components/schemas/HourlyRatePriceDto"
+        complaintControlFee:
+          $ref: "#/components/schemas/HourlyRatePriceDto"
+        additionalContractFee:
+          type: number
+        totalCostNoVat:
+          type: number
+        totalCostWithVat:
+          type: number
+        vat:
+          $ref: "#/components/schemas/VatDto"
+    GetAnalysisPositionCostsResponseDto:
+      type: object
+      properties:
+        costs:
+          type: number
+        isOverriddenByEmployee:
+          type: boolean
+    AnalysisBillingPositionPublicRestDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        positionNumber:
+          type: integer
+          format: int32
+        price:
+          type: number
+        description:
+          type: string
+    AnalysisBillingPublicRestDto:
+      type: object
+      properties:
+        orderBusinessId:
+          type: string
+        office:
+          $ref: "#/components/schemas/ControlOffice"
+        businessPartnerId:
+          type: string
+        intermediaryBusinessPartnerId:
+          type: string
+        billingPositions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalysisBillingPositionPublicRestDto"
+        shippingFee:
+          type: number
+        packingFee:
+          $ref: "#/components/schemas/HourlyPriceRatePublicRestDto"
+        metals:
+          type: array
+          items:
+            type: string
+            enum:
+              - GOLD
+              - SILVER
+              - PLATINUM
+              - PALLADIUM
+        totalCostNoVat:
+          type: number
+        totalCostWithVat:
+          type: number
+        vat:
+          $ref: "#/components/schemas/VatPublicRestDto"
+        analysisType:
+          type: string
+          enum:
+            - CONFORMITY_EVALUATION
+            - DETERMINATION_ON_SAMPLES
+            - DETERMINATION_ON_MELTING_POINT
+            - CONFORMITY_EVALUATION_COATING
+            - SAMPLES_FROM_HALLMARKING
+            - SAMPLES_FROM_OTHER_PROCESSES
+            - EXPERTISE_ON_FINISHED_GOODS
+            - DETERMINATION_COMPOSITION_WITH_LAYERS
+        analysisOption:
+          type: string
+          enum:
+            - FUSED_LEAD_PATH
+            - CLEAN_SOLUTION
+            - CONTAMINATED_SOLUTION
+            - OTHER_METHOD
+        clientReference:
+          type: string
+    HourlyPriceRatePublicRestDto:
+      type: object
+      properties:
+        totalPrice:
+          type: number
+        hours:
+          type: number
+    VatPublicRestDto:
+      type: object
+      properties:
+        vatSubjectAmount:
+          type: number
+        vatPercent:
+          type: number
+        vatAmount:
+          type: number
+    ConfigurationDTO:
+      type: object
+      properties:
+        authority:
+          type: string
+        applicationUrl:
+          type: string
+        clientId:
+          type: string
+        redirectUrl:
+          type: string
+        mockPams:
+          type: boolean
+        pamsEnvironment:
+          type: string
+        tokenAwarePatterns:
+          type: array
+          items:
+            type: string
+    Link:
+      type: object
+      properties:
+        href:
+          type: string
+        templated:
+          type: boolean

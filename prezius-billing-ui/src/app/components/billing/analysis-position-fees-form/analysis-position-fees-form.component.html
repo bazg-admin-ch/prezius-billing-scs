@@ -1,0 +1,25 @@
+<qd-dialog data-test-id="e2e-analysis-position-fees-form-dialog">
+  <form [formGroup]="form" [qdColumn]="4" [qdColumns]="4">
+    <qd-input
+      data-test-id="e2e-input-override-price"
+      formControlName="overridePrice"
+      [config]="overridePriceFormConfig"
+      [qdColumn]="4"
+    />
+  </form>
+  <qd-dialog-action>
+    <button data-test-id="e2e-btn-cancel-edit-cost" qdButton type="button" color="secondary" (click)="closeDialog()">
+      {{ 'i18n.prezius.billing.action.cancel' | translate }}
+    </button>
+    <button
+      data-test-id="e2e-btn-submit-edit-cost"
+      qdButton
+      type="submit"
+      color="primary"
+      (click)="submitForm()"
+      [disabled]="!form.valid"
+    >
+      {{ 'i18n.prezius.billing.action.submit' | translate }}
+    </button>
+  </qd-dialog-action>
+</qd-dialog>

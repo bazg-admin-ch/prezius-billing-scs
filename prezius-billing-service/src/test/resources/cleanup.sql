@@ -1,0 +1,13 @@
+SET REFERENTIAL_INTEGRITY FALSE;
+
+TRUNCATE TABLE fee;
+TRUNCATE TABLE analysis_position_fee;
+TRUNCATE TABLE analysis_fee;
+TRUNCATE TABLE analysis_billing_position;
+TRUNCATE TABLE billing_position;
+TRUNCATE TABLE billing;
+TRUNCATE TABLE invoice_item;
+TRUNCATE TABLE invoice;
+TRUNCATE TABLE business_partner;
+
+SET REFERENTIAL_INTEGRITY TRUE;

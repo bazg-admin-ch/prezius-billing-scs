@@ -1,0 +1,4 @@
+export enum OrderType {
+  HALLMARKING = 'HALLMARKING',
+  ANALYSIS = 'HALLMARKING'
+}

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ch.admin.bit.jeap</groupId>
+        <artifactId>jeap-spring-boot-parent</artifactId>
+        <version>41.38.0</version>
+        <relativePath/> <!-- lookup parent from repository -->
+    </parent>
+
+    <groupId>ch.admin.bazg.prezius</groupId>
+    <artifactId>prezius-billing-scs</artifactId>
+    <version>0.3.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <url>https://github.com/bazg-admin-ch/prezius-billing-scs</url>
+    <organization>
+        <name>Bundesamt für Zoll und Grenzsicherheit BAZG</name>
+        <url>https://www.bazg.admin.ch</url>
+    </organization>
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+        </license>
+    </licenses>
+    <scm>
+        <connection>scm:git:https://github.com/bazg-admin-ch/prezius-billing-scs.git</connection>
+        <url>https://github.com/bazg-admin-ch/prezius-billing-scs</url>
+    </scm>
+
+    <properties>
+        <sonar.coverage.exclusions>
+            **/*BillingServiceApplication.java,**/*GlobalExceptionHandler.java,**/*Dto.java,**/billing/config/*,**/ui/*,
+        </sonar.coverage.exclusions>
+        <openapi.generator.version>7.27.0</openapi.generator.version>
+        <public-api.version>2.0.0</public-api.version>
+        <module.deploy.skip>true</module.deploy.skip>
+        <java.version>25</java.version>
+        <tomcat.version>11.0.25</tomcat.version>
+        <maven.compiler.release>25</maven.compiler.release>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>ch.admin.bazg.prezius</groupId>
+                <artifactId>prezius-billing-scs-public-api</artifactId>
+                <version>${public-api.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <modules>
+        <module>prezius-billing-service</module>
+        <module>prezius-billing-ui</module>
+        <module>prezius-billing-scs-public-api</module>
+        <module>prezius-billing-scs-public-api-client</module>
+        <module>prezius-billing-scs-ui-api</module>
+    </modules>
+
+    <build>
+        <plugins>
+            <!-- Policy and versions are managed by the jEAP parent. -->
+            <plugin>
+                <groupId>org.honton.chas</groupId>
+                <artifactId>license-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>license-maven-plugin</artifactId>
+                <configuration>
+                    <missingFile>${project.build.directory}/license-missing.properties</missingFile>
+                    <force>true</force>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>default-cli</id>
+                        <inherited>false</inherited>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <!-- This profile only affects those modules that define the maven-deploy-plugin with skip configuration -->
+            <id>publish-fixed</id>
+            <properties>
+                <!-- when you want to publish, flip it -->
+                <module.deploy.skip>false</module.deploy.skip>
+            </properties>
+        </profile>
+    </profiles>
+
+</project>

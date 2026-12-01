@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/@openapitools/openapi-generator-cli/config.schema.json",
+  "spaces": 2,
+  "generator-cli": {
+    "version": "7.20.0",
+    "generators": {
+      "prezius-billing-scs-ui-api": {
+        "generatorName": "typescript-angular",
+        "inputSpec": "../prezius-billing-scs-ui-api/src/main/resources/prezius-billing-scs-ui-api.yaml",
+        "output": "src/app/modules/openapi",
+        "generateAliasAsModel": true,
+        "typeMappings": {
+          "set": "Array"
+        },
+        "additionalProperties": {
+          "fileNaming": "kebab-case",
+          "withInterfaces": true,
+          "ngVersion": "20.3.26"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,2 @@
+UPDATE fee SET order_id = NULL;
+ALTER TABLE fee ALTER COLUMN order_id TYPE UUID USING NULL;

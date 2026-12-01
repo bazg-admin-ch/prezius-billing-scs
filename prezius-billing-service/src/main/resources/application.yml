@@ -1,0 +1,78 @@
+spring:
+  application:
+    name: prezius-billing-scs
+  datasource:
+    type: com.zaxxer.hikari.HikariDataSource
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      schema: ${spring.jpa.properties.hibernate.default_schema}
+      maximum-pool-size: 10
+      pool-name: hikari-cp-${spring.application.name}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        order_by.default_null_ordering: last
+        default_schema: data
+    show-sql: false
+    open-in-view: false
+  flyway:
+    enabled: true
+    schema: ${spring.jpa.properties.hibernate.default_schema}
+
+server:
+  servlet:
+    context-path: /prezius-billing
+
+frontend:
+  clientId: prezius-billing-ui
+  redirectUrl: ${frontend.applicationUrl}/redirect
+  authority: ${jeap.security.oauth2.resourceserver.authorization-server.issuer}
+  tokenAwarePatterns:
+    - "${server.servlet.context-path}/api/.*"
+    - "${server.servlet.context-path}/ui-api/.*"
+
+scheduler:
+  cron-expression: "0 0 22 L * *" # Last day of the month at 22:00
+
+payment-reminder-scheduler:
+  cron-expression: "0 0 9 * * MON-FRI" # Every workday (Monday to Friday) at 9:00 AM
+
+cancel-expired-invoices-scheduler:
+  cron-expression: "0 0 3 * * *" # Every day at 3:00 AM
+
+payment-reminder:
+  lead-time-days: 30 # Send reminder 30 days before the payment due date
+
+prezius:
+  application-id: 81
+  business-partner-role: ZKH16
+
+adapter:
+  datahub:
+    client-id: datahub-client
+  prezius:
+    client-id: "prezius-billing-scs"
+    hallmarking:
+      client-id: ${adapter.prezius.client-id}
+      api-url: "${adapter.prezius.base-url}/prezius-hallmarking"
+    validation:
+      client-id: ${adapter.prezius.client-id}
+      api-url: "${adapter.prezius.base-url}/prezius-validation"
+    order:
+      client-id: ${adapter.prezius.client-id}
+      api-url: "${adapter.prezius.base-url}/prezius-order"
+    analysis:
+      client-id: ${adapter.prezius.client-id}
+      api-url: "${adapter.prezius.base-url}/prezius-analysis"
+    register:
+      client-id: ${adapter.prezius.client-id}
+      api-url: "${adapter.prezius.base-url}/prezius-register"
+
+application-urls:
+  root-url: ${frontend.applicationUrl}
+
+# TLS enabled only for AWS
+jeap.web.tls.enabled: false

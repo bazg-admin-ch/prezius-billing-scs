@@ -1,0 +1,13 @@
+<qd-dialog>
+  <qd-text-section-paragraph>
+    {{ 'i18n.prezius.billing.invoices.correction_confirmation_dialog.content' | translate }}
+  </qd-text-section-paragraph>
+  <qd-dialog-action>
+    <button qdButton color="secondary" (click)="close()">
+      {{ 'i18n.prezius.billing.invoices.correction_confirmation_dialog.cancel' | translate }}
+    </button>
+    <button qdButton color="primary" (click)="confirm()">
+      {{ 'i18n.prezius.billing.invoices.correction_confirmation_dialog.confirm' | translate }}
+    </button>
+  </qd-dialog-action>
+</qd-dialog>

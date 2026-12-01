@@ -1,0 +1,1 @@
+alter table billing add column metals varchar array;
