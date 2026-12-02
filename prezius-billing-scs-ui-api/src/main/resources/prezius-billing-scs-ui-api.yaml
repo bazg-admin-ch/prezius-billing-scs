@@ -4,12 +4,11 @@ info:
   description: REST API for Prezius Billing Service
   contact:
     name: jEAP
-    url: https://confluence.example.com/display/BLUE/
     email: jEAP-Community@bit.admin.ch
   version: 1.0.0
 servers:
-  - url: https://prezius-ref.example.com/prezius-billing
-    description: Generated server url
+  - url: http://localhost:8084/prezius-billing
+    description: Local development server
 security:
   - OIDC: []
 paths:
