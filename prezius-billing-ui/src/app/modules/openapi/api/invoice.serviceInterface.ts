@@ -23,8 +23,8 @@ export interface InvoiceServiceInterface {
     configuration: Configuration;
 
     /**
-     * Cancel an invoice
-     * Cancels an invoice by transitioning its status to CANCELLED. If the invoice cannot be cancelled due to its current status, a 409 is returned. 
+     * Cancel a manual invoice completely
+     * Cancels a manual invoice completely by transitioning its status to CANCELED. Requires the billing correct permission for the tenant of the invoice. If the invoice is not a manual invoice or cannot be cancelled due to its current status, a 409 is returned. 
      * @endpoint post /ui-api/invoices/{invoiceId}/cancel-transition
      * @param invoiceId Invoice identifier
      * @param cancelInvoiceRequest 

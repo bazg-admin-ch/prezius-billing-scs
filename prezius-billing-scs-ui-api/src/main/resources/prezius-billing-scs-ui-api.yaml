@@ -220,10 +220,11 @@ paths:
                   $ref: "#/components/schemas/ControlOffice"
   /ui-api/invoices/{invoiceId}/cancel-transition:
     post:
-      summary: Cancel an invoice
+      summary: Cancel a manual invoice completely
       description: >
-        Cancels an invoice by transitioning its status to CANCELLED.
-        If the invoice cannot be cancelled due to its current status, a 409 is returned.
+        Cancels a manual invoice completely by transitioning its status to CANCELED.
+        Requires the billing correct permission for the tenant of the invoice.
+        If the invoice is not a manual invoice or cannot be cancelled due to its current status, a 409 is returned.
       operationId: cancelInvoice
       tags:
         - Invoice
@@ -765,6 +766,12 @@ components:
           type: string
         status:
           type: string
+          enum:
+            - REQUESTED
+            - SALES_ORDER_CREATED
+            - REJECTED
+            - PAID
+            - CANCELED
         businessPartnerId:
           type: string
         intermediaryBusinessPartnerId:

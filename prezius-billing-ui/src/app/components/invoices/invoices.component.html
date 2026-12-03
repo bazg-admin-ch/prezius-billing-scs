@@ -16,7 +16,9 @@
     }
     <br />
     @if (treeConfig$ | async; as treeConfig) {
-      <qd-tree data-test-id="e2e-table-tree" [config]="treeConfig" [data]="treeData$ | async" />
+      @if (treeData$ | async; as treeData) {
+        <qd-tree data-test-id="e2e-table-tree" [config]="treeConfig" [data]="treeData" />
+      }
     }
   </qd-section>
 </qd-page>

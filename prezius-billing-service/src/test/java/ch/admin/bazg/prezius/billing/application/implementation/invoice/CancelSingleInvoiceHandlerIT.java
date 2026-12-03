@@ -10,12 +10,14 @@ import ch.admin.bazg.prezius.billing.domain.InvoiceCorrectionStatus;
 import ch.admin.bazg.prezius.billing.domain.InvoiceGenerator;
 import ch.admin.bazg.prezius.billing.domain.InvoiceStatus;
 import ch.admin.bazg.prezius.billing.domain.exception.CannotCorrectCanceledInvoiceException;
+import ch.admin.bazg.prezius.billing.domain.exception.CannotCorrectNonManualInvoiceException;
 import ch.admin.bazg.prezius.billing.domain.exception.CannotCorrectPendingSalesOrderException;
 import ch.admin.bazg.prezius.billing.domain.exception.InvoiceByIdNotFoundException;
 import ch.admin.bazg.prezius.billing.domain.exception.InvoiceItemByBillableIdNotFoundException;
+import ch.admin.bazg.prezius.common.authorization.AuthorizationInfo;
+import ch.admin.bazg.prezius.common.domain.order.Tenant;
 import jakarta.validation.ConstraintViolationException;
 import lombok.RequiredArgsConstructor;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -23,6 +25,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.List;
@@ -36,6 +39,8 @@ import static org.mockito.Mockito.verify;
 
 @RequiredArgsConstructor(onConstructor = @__(@Autowired))
 class CancelSingleInvoiceHandlerIT extends ITBase {
+
+    private static final AuthorizationInfo CAN_ACCESS_ALL = AuthorizationInfo.createCanAccessAll();
 
     private final CancelSingleInvoiceHandler handlerUnderTest;
 
@@ -82,10 +87,10 @@ class CancelSingleInvoiceHandlerIT extends ITBase {
         final var invoiceItem = InvoiceItemGenerator.generateForApplication();
         final var storedInvoice = storageHelper.store(InvoiceGenerator.generate(i -> i
                 .status(invoiceStatus)
-                .billableKind(BillableKind.APPLICATION)
+                .billableKind(BillableKind.MANUAL)
                 .invoiceItems(List.of(invoiceItem))));
 
-        handlerUnderTest.processByInvoiceId(storedInvoice.getId(), "myReason");
+        handlerUnderTest.processByInvoiceId(storedInvoice.getId(), "myReason", CAN_ACCESS_ALL);
 
         final var foundInvoice = invoiceRepository.findById(storedInvoice.getId()).orElseThrow();
         assertThat(foundInvoice.getStatus()).isEqualTo(InvoiceStatus.CANCELED);
@@ -107,10 +112,10 @@ class CancelSingleInvoiceHandlerIT extends ITBase {
         final var storedInvoice = storageHelper.store(InvoiceGenerator.generate(i -> i
                 .status(InvoiceStatus.REJECTED)
                 .sapSalesOrderId(null)
-                .billableKind(BillableKind.APPLICATION)
+                .billableKind(BillableKind.MANUAL)
                 .invoiceItems(List.of(invoiceItem))));
 
-        handlerUnderTest.processByInvoiceId(storedInvoice.getId(), "myReason");
+        handlerUnderTest.processByInvoiceId(storedInvoice.getId(), "myReason", CAN_ACCESS_ALL);
 
         final var foundInvoice = invoiceRepository.findById(storedInvoice.getId()).orElseThrow();
         assertThat(foundInvoice.getStatus()).isEqualTo(InvoiceStatus.CANCELED);
@@ -125,7 +130,7 @@ class CancelSingleInvoiceHandlerIT extends ITBase {
     void whenInvoiceNotFoundByInvoiceId_thenThrowNotFoundException() {
         final var nonExistingInvoiceId = UUID.randomUUID();
 
-        assertThrows(InvoiceByIdNotFoundException.class, () -> handlerUnderTest.processByInvoiceId(nonExistingInvoiceId, "reason"));
+        assertThrows(InvoiceByIdNotFoundException.class, () -> handlerUnderTest.processByInvoiceId(nonExistingInvoiceId, "reason", CAN_ACCESS_ALL));
 
         verify(publishSalesOrderCommandService, never()).publishCorrection(any());
     }
@@ -144,7 +149,7 @@ class CancelSingleInvoiceHandlerIT extends ITBase {
     @Test
     void whenProcessByInvoiceIdWithNullInvoiceId_thenThrowConstraintViolationException() {
         assertThrows(ConstraintViolationException.class,
-                () -> handlerUnderTest.processByInvoiceId(null, "reason"));
+                () -> handlerUnderTest.processByInvoiceId(null, "reason", CAN_ACCESS_ALL));
     }
 
    @Test
@@ -152,11 +157,11 @@ class CancelSingleInvoiceHandlerIT extends ITBase {
         final var invoiceItem = InvoiceItemGenerator.generateForApplication();
         final var storedInvoice = storageHelper.store(InvoiceGenerator.generate(i -> i
                 .status(InvoiceStatus.CANCELED)
-                .billableKind(BillableKind.APPLICATION)
+                .billableKind(BillableKind.MANUAL)
                 .invoiceItems(List.of(invoiceItem))));
         final var storedInvoiceId = storedInvoice.getId();
 
-        assertThrows(CannotCorrectCanceledInvoiceException.class, () -> handlerUnderTest.processByInvoiceId(storedInvoiceId, "reason"));
+        assertThrows(CannotCorrectCanceledInvoiceException.class, () -> handlerUnderTest.processByInvoiceId(storedInvoiceId, "reason", CAN_ACCESS_ALL));
 
         verify(publishSalesOrderCommandService, never()).publishCorrection(any());
     }
@@ -166,13 +171,59 @@ class CancelSingleInvoiceHandlerIT extends ITBase {
         final var invoiceItem = InvoiceItemGenerator.generateForApplication();
         final var storedInvoice = storageHelper.store(InvoiceGenerator.generate(i -> i
                 .status(InvoiceStatus.REQUESTED)
-                .billableKind(BillableKind.APPLICATION)
+                .billableKind(BillableKind.MANUAL)
                 .invoiceItems(List.of(invoiceItem))));
         final var storedInvoiceId = storedInvoice.getId();
 
-        assertThrows(CannotCorrectPendingSalesOrderException.class, () -> handlerUnderTest.processByInvoiceId(storedInvoiceId, "reason"));
+        assertThrows(CannotCorrectPendingSalesOrderException.class, () -> handlerUnderTest.processByInvoiceId(storedInvoiceId, "reason", CAN_ACCESS_ALL));
 
         verify(publishSalesOrderCommandService, never()).publishCorrection(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = BillableKind.class, names = "MANUAL", mode = EnumSource.Mode.EXCLUDE)
+    void whenNonManualInvoiceAndLookupByInvoiceId_thenThrowCannotCorrectNonManualInvoiceExceptionAndKeepInvoice(final BillableKind billableKind) {
+        final var storedInvoice = storageHelper.store(InvoiceGenerator.generate(i -> i
+                .status(InvoiceStatus.SALES_ORDER_CREATED)
+                .billableKind(billableKind)
+                .invoiceItems(List.of(InvoiceItemGenerator.generateForApplication()))));
+        final var storedInvoiceId = storedInvoice.getId();
+
+        assertThrows(CannotCorrectNonManualInvoiceException.class,
+                () -> handlerUnderTest.processByInvoiceId(storedInvoiceId, "reason", CAN_ACCESS_ALL));
+
+        final var foundInvoice = invoiceRepository.findById(storedInvoiceId).orElseThrow();
+        assertThat(foundInvoice.getStatus()).isEqualTo(InvoiceStatus.SALES_ORDER_CREATED);
+        assertThat(foundInvoice.getCorrection()).isNull();
+        verify(publishSalesOrderCommandService, never()).publishCorrection(any());
+    }
+
+    @Test
+    void whenInvoiceOfOtherTenantAndLookupByInvoiceId_thenThrowAccessDeniedExceptionAndKeepInvoice() {
+        final var storedInvoice = storageHelper.store(InvoiceGenerator.generate(i -> i
+                .status(InvoiceStatus.SALES_ORDER_CREATED)
+                .billableKind(BillableKind.MANUAL)
+                .invoiceItems(List.of(InvoiceItemGenerator.generateForApplication()))));
+        final var storedInvoiceId = storedInvoice.getId();
+        final Tenant otherTenant = storedInvoice.getTenant() == Tenant.BAZG ? Tenant.NE : Tenant.BAZG;
+
+        assertThrows(AccessDeniedException.class,
+                () -> handlerUnderTest.processByInvoiceId(storedInvoiceId, "reason", AuthorizationInfo.asTenant(otherTenant)));
+
+        assertThat(invoiceRepository.findById(storedInvoiceId).orElseThrow().getStatus()).isEqualTo(InvoiceStatus.SALES_ORDER_CREATED);
+        verify(publishSalesOrderCommandService, never()).publishCorrection(any());
+    }
+
+    @Test
+    void whenInvoiceOfOwnTenantAndLookupByInvoiceId_thenCancelInvoice() {
+        final var storedInvoice = storageHelper.store(InvoiceGenerator.generate(i -> i
+                .status(InvoiceStatus.SALES_ORDER_CREATED)
+                .billableKind(BillableKind.MANUAL)
+                .invoiceItems(List.of(InvoiceItemGenerator.generateForApplication()))));
+
+        handlerUnderTest.processByInvoiceId(storedInvoice.getId(), "reason", AuthorizationInfo.asTenant(storedInvoice.getTenant()));
+
+        assertThat(invoiceRepository.findById(storedInvoice.getId()).orElseThrow().getStatus()).isEqualTo(InvoiceStatus.CANCELED);
     }
 
     @ParameterizedTest
@@ -180,7 +231,7 @@ class CancelSingleInvoiceHandlerIT extends ITBase {
     void whenInvoiceWithPendingCorrectionAndLookupByInvoiceId_thenThrowCannotCorrectPendingSalesOrderException(final InvoiceCorrectionStatus correctionStatus) {
         final var storedInvoice = storageHelper.store(InvoiceGenerator.generate(i -> i
                 .status(InvoiceStatus.SALES_ORDER_CREATED)
-                .billableKind(BillableKind.APPLICATION)
+                .billableKind(BillableKind.MANUAL)
                 .correction(InvoiceCorrection.builder()
                         .status(correctionStatus)
                         .businessId("260330-PMIC-00-111111")
@@ -189,7 +240,8 @@ class CancelSingleInvoiceHandlerIT extends ITBase {
                 .invoiceItems(List.of(InvoiceItemGenerator.generateForApplication()))));
         final var storedInvoiceId = storedInvoice.getId();
 
-        assertThrows(CannotCorrectPendingSalesOrderException.class, () -> handlerUnderTest.processByInvoiceId(storedInvoiceId, "reason"));
+        assertThrows(CannotCorrectPendingSalesOrderException.class,
+                () -> handlerUnderTest.processByInvoiceId(storedInvoiceId, "reason", CAN_ACCESS_ALL));
 
         verify(publishSalesOrderCommandService, never()).publishCorrection(any());
     }

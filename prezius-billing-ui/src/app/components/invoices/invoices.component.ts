@@ -19,6 +19,7 @@ import {
   QdSectionConfig,
   QdTreeConfig,
   QdTreeData,
+  QdTreeDataRow,
   QdPageModule,
   QdSectionModule,
   QdFilterModule,
@@ -42,6 +43,7 @@ import {
 } from './external-invoice-form/external-invoice-form.component';
 import { CorrectionConfirmationDialogComponent } from './correction-confirmation-dialog/correction-confirmation-dialog.component';
 import { TranslatePipe } from '@ngx-translate/core';
+import { BROWSER_WINDOW } from '../../services/browser-window';
 
 type treeHeaders =
   | 'invoice'
@@ -52,9 +54,18 @@ type treeHeaders =
   | 'date'
   | 'totalCostWithVat'
   | 'status'
+  | 'statusEnum'
+  | 'correctionStatus'
+  | 'correctionStatusEnum'
   | 'document'
   | 'invoiceId'
+  | 'invoiceVersion'
   | 'billableKind';
+
+const STATUS_I18N_PREFIX = 'i18n.prezius.billing.invoices.table.status.';
+const CORRECTION_STATUS_I18N_PREFIX = 'i18n.prezius.billing.invoices.table.correctionStatus.';
+const CORRECTION_IN_PROGRESS_LABEL = `${CORRECTION_STATUS_I18N_PREFIX}IN_PROGRESS`;
+const CORRECTION_CORRECTED_LABEL = `${CORRECTION_STATUS_I18N_PREFIX}CORRECTED`;
 
 @Component({
   selector: 'app-invoices',
@@ -69,6 +80,7 @@ export class InvoicesComponent implements OnInit {
   private readonly featureFlagsService = inject(FeatureFlagsService);
   private readonly dialogService = inject(QdDialogService);
   private readonly countriesService = inject(CountriesService);
+  private readonly browserWindow = inject(BROWSER_WINDOW);
 
   private businessPartners: BusinessPartnerUiRestDto[] = [];
   private currentFilter: string = '';
@@ -156,8 +168,19 @@ export class InvoicesComponent implements OnInit {
     filter: { uid: 'invoices-filter', categories: [] }
   };
 
-  readonly treeConfig$: Observable<QdTreeConfig<treeHeaders>> = this.correctionFeatureEnabled$.pipe(
-    map(featureEnabled => this.buildTreeConfig(featureEnabled))
+  private readonly canCancelInvoices$: Observable<boolean> = this.authorizationService.hasRoleForAllPartners({
+    resource: 'billing',
+    operation: 'correct'
+  });
+
+  readonly treeConfig$: Observable<QdTreeConfig<treeHeaders>> = combineLatest([
+    this.correctionFeatureEnabled$,
+    this.manualInvoiceFeatureEnabled$,
+    this.canCancelInvoices$
+  ]).pipe(
+    map(([correctionEnabled, manualInvoiceEnabled, canCancel]: [boolean, boolean, boolean]) =>
+      this.buildTreeConfig(correctionEnabled, manualInvoiceEnabled, canCancel)
+    )
   );
 
   ngOnInit(): void {
@@ -378,6 +401,7 @@ export class InvoicesComponent implements OnInit {
           return {
             invoice: invoice.businessId,
             invoiceId: invoice.id,
+            invoiceVersion: invoice.invoiceVersion,
             billableKind: invoice.billableKind,
             businessPartner: invoice.businessPartner,
             intermediaryBusinessPartner: invoice.intermediaryBusinessPartner ? invoice.intermediaryBusinessPartner : '',
@@ -386,6 +410,9 @@ export class InvoicesComponent implements OnInit {
             date: formatDate(invoice.creationDate, 'dd.MM.yyyy', 'en'),
             totalCostWithVat: formatCurrency(invoice.totalCostsWithVat),
             status: this.getStatusLabel(invoice.status),
+            statusEnum: invoice.status,
+            correctionStatus: this.getCorrectionStatusLabel(invoice.correctionStatus),
+            correctionStatusEnum: invoice.correctionStatus,
             document: this.generateDisplayedInvoiceDocumentId(invoice),
             nestedRows: nestedRows
           };
@@ -394,7 +421,11 @@ export class InvoicesComponent implements OnInit {
     );
   }
 
-  private buildTreeConfig(featureEnabled: boolean): QdTreeConfig<treeHeaders> {
+  private buildTreeConfig(
+    featureEnabled: boolean,
+    manualInvoiceFeatureEnabled: boolean,
+    canCancelInvoices: boolean
+  ): QdTreeConfig<treeHeaders> {
     const columns: QdTreeConfig<treeHeaders>['columns'] = [
       { column: 'invoice', type: 'tree' },
       { column: 'businessPartner', type: 'text' },
@@ -404,6 +435,7 @@ export class InvoicesComponent implements OnInit {
       { column: 'date', type: 'text' },
       { column: 'totalCostWithVat', type: 'text' },
       { column: 'status', type: 'text', options: { isTranslated: true } },
+      { column: 'correctionStatus', type: 'text', options: { isTranslated: true } },
       {
         column: 'document',
         type: 'link',
@@ -411,22 +443,39 @@ export class InvoicesComponent implements OnInit {
       }
     ];
     return {
-      columns: columns.filter(col => featureEnabled || col.column !== 'status'),
+      columns: columns.filter(
+        col =>
+          (featureEnabled || col.column !== 'status') &&
+          (manualInvoiceFeatureEnabled || col.column !== 'correctionStatus')
+      ),
       i18ns: 'i18n.prezius.billing.invoices.table.header',
-      secondaryActions: featureEnabled
-        ? [
-            {
-              type: 'correct',
-              isHidden: row =>
-                row.status.toString().includes('CANCELED') ||
-                row.status.toString().includes('REJECTED') ||
-                (row.billableKind !== 'ORDER' && row.billableKind !== 'MANUAL') ||
-                (!this.isBazgOffice && !this.isCdfcOffice),
-              handler: data => this.openCorrectionConfirmationDialog(String(data.rowData.invoiceId))
-            }
-          ]
-        : undefined
+      secondaryActions:
+        featureEnabled && canCancelInvoices
+          ? [
+              {
+                type: 'cancel',
+                isHidden: row => this.isCancelActionHidden(row),
+                handler: data => this.openCorrectionConfirmationDialog(String(data.rowData.invoiceId))
+              }
+            ]
+          : undefined
     };
+  }
+
+  private isCancelActionHidden(row: QdTreeDataRow<treeHeaders>): boolean {
+    const status: SearchInvoiceResponseItemDto.StatusEnum | undefined =
+      (row.statusEnum as SearchInvoiceResponseItemDto.StatusEnum | undefined) ??
+      (row.status as SearchInvoiceResponseItemDto.StatusEnum | undefined);
+    const correctionStatus: SearchInvoiceResponseItemDto.CorrectionStatusEnum | undefined =
+      (row.correctionStatusEnum as SearchInvoiceResponseItemDto.CorrectionStatusEnum | undefined) ??
+      (row.correctionStatus as SearchInvoiceResponseItemDto.CorrectionStatusEnum | undefined);
+    return (
+      row.billableKind !== SearchInvoiceResponseItemDto.BillableKindEnum.Manual ||
+      status === SearchInvoiceResponseItemDto.StatusEnum.Requested ||
+      status === SearchInvoiceResponseItemDto.StatusEnum.Canceled ||
+      correctionStatus === SearchInvoiceResponseItemDto.CorrectionStatusEnum.Requested ||
+      correctionStatus === SearchInvoiceResponseItemDto.CorrectionStatusEnum.Rejected
+    );
   }
 
   private getServiceLabel(billableKind?: 'APPLICATION' | 'ORDER' | 'MANUAL' | 'REGISTRATION'): string {
@@ -439,10 +488,31 @@ export class InvoicesComponent implements OnInit {
     return 'i18n.prezius.billing.invoices.table.service.order';
   }
 
-  private getStatusLabel(status?: string): string {
-    const knownStatuses = new Set(['REQUESTED', 'SALES_ORDER_CREATED', 'REJECTED', 'PAID', 'CANCELED']);
+  private getStatusLabel(status?: SearchInvoiceResponseItemDto.StatusEnum): string {
+    const knownStatuses = new Set<SearchInvoiceResponseItemDto.StatusEnum>([
+      SearchInvoiceResponseItemDto.StatusEnum.Requested,
+      SearchInvoiceResponseItemDto.StatusEnum.Rejected,
+      SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated,
+      SearchInvoiceResponseItemDto.StatusEnum.Paid,
+      SearchInvoiceResponseItemDto.StatusEnum.Canceled
+    ]);
     if (!status || !knownStatuses.has(status)) return '';
-    return `i18n.prezius.billing.invoices.table.status.${status}`;
+    return `${STATUS_I18N_PREFIX}${status}`;
+  }
+
+  private getCorrectionStatusLabel(
+    correctionStatus?: SearchInvoiceResponseItemDto.CorrectionStatusEnum
+  ): string | undefined {
+    if (
+      correctionStatus === SearchInvoiceResponseItemDto.CorrectionStatusEnum.Requested ||
+      correctionStatus === SearchInvoiceResponseItemDto.CorrectionStatusEnum.Rejected
+    ) {
+      return CORRECTION_IN_PROGRESS_LABEL;
+    }
+    if (correctionStatus === SearchInvoiceResponseItemDto.CorrectionStatusEnum.SalesOrderCreated) {
+      return CORRECTION_CORRECTED_LABEL;
+    }
+    return undefined;
   }
 
   private generateDisplayedInvoiceDocumentId(invoice: SearchInvoiceResponseItemDto): string {
@@ -478,7 +548,7 @@ export class InvoicesComponent implements OnInit {
   }
 
   openDocumentLinkInNewTab(value: any): void {
-    const encodedHref = window.location.href.replaceAll('|', '%7C');
+    const encodedHref = this.browserWindow.location.href.replaceAll('|', '%7C');
     const backUrl: string = encodeURIComponent(btoa(encodedHref));
     const documentId: string = String(value.selectedValue);
     const documentLink: string | undefined = this.documentLinkMap.get(documentId);

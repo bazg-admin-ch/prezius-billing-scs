@@ -5,12 +5,15 @@ import ch.admin.bazg.prezius.billing.application.ports.in.usecase.CancelSingleIn
 import ch.admin.bazg.prezius.billing.application.ports.out.persistence.GetInvoiceItemPort;
 import ch.admin.bazg.prezius.billing.application.ports.out.persistence.GetInvoicePort;
 import ch.admin.bazg.prezius.billing.application.ports.out.persistence.StoreInvoicePort;
+import ch.admin.bazg.prezius.billing.application.service.AccessibilityService;
 import ch.admin.bazg.prezius.billing.application.service.PublishSalesOrderCommandService;
 import ch.admin.bazg.prezius.billing.domain.BillableKind;
 import ch.admin.bazg.prezius.billing.domain.Invoice;
 import ch.admin.bazg.prezius.billing.domain.InvoiceItem;
+import ch.admin.bazg.prezius.billing.domain.exception.CannotCorrectNonManualInvoiceException;
 import ch.admin.bazg.prezius.billing.domain.exception.InvoiceByIdNotFoundException;
 import ch.admin.bazg.prezius.billing.domain.exception.InvoiceItemByBillableIdNotFoundException;
+import ch.admin.bazg.prezius.common.authorization.AuthorizationInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.retry.annotation.Retryable;
@@ -29,6 +32,7 @@ class CancelSingleInvoiceHandler implements CancelSingleInvoiceUseCase {
     private final GetInvoicePort getInvoicePort;
     private final StoreInvoicePort storeInvoicePort;
     private final PublishSalesOrderCommandService publishSalesOrderCommandService;
+    private final AccessibilityService accessibilityService;
 
     @Override
     public void processByBillableId(final UUID billableId, final BillableKind billableKind, final String cancelReason) {
@@ -40,9 +44,13 @@ class CancelSingleInvoiceHandler implements CancelSingleInvoiceUseCase {
 
     @Override
     @Retryable(retryFor = CorrectionBusinessIdCollisionException.class, maxAttempts = 3)
-    public void processByInvoiceId(final UUID invoiceId, final String cancelReason) {
+    public void processByInvoiceId(final UUID invoiceId, final String cancelReason, final AuthorizationInfo authorizationInfo) {
         final Invoice invoice = getInvoicePort.findById(invoiceId)
                         .orElseThrow(() -> new InvoiceByIdNotFoundException(invoiceId));
+        accessibilityService.validateAccessibility(invoice, authorizationInfo);
+        if (invoice.getBillableKind() != BillableKind.MANUAL) {
+            throw new CannotCorrectNonManualInvoiceException(invoice.getBusinessId(), invoice.getBillableKind());
+        }
 
         this.cancelInvoice(invoice, cancelReason);
     }

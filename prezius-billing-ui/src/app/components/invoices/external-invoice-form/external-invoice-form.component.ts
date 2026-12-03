@@ -80,7 +80,7 @@ export class ExternalInvoiceFormComponent implements OnInit {
   isNeOnlyUser: boolean = false;
 
   readonly infoBannerConfig: QdPageInfoBannerConfig = {
-    type: 'info',
+    state: 'info',
     i18n: 'i18n.prezius.billing.external_invoice.info_banner'
   };
 

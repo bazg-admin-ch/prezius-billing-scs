@@ -12,6 +12,7 @@ import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { combineLatestWith, map, Observable, startWith } from 'rxjs';
 import { ServiceUrlsResponseDto } from './modules/openapi';
+import { BROWSER_WINDOW } from './services/browser-window';
 import { ServiceUrlsService } from './services/service-urls.service';
 import { AppState } from './shared/store/reducers/app.reducer';
 import { featureFlagsSelector } from './shared/store/selectors/feature-flags.selector';
@@ -29,6 +30,7 @@ export class AppComponent implements OnInit {
   private readonly configService = inject(QdConfigService);
   private readonly router = inject(Router);
   private readonly serviceUrlsService = inject(ServiceUrlsService);
+  private readonly browserWindow = inject(BROWSER_WINDOW);
   private readonly store = inject<Store<AppState>>(Store);
 
   shellConfig$: Observable<QdShellConfig>;
@@ -39,7 +41,9 @@ export class AppComponent implements OnInit {
       handler: (): void => {
         this.serviceUrlsService
           .getServiceUrls()
-          .subscribe(({ preziusOrderServiceBaseUrl }) => (window.location.href = preziusOrderServiceBaseUrl));
+          .subscribe(
+            ({ preziusOrderServiceBaseUrl }) => (this.browserWindow.location.href = preziusOrderServiceBaseUrl)
+          );
       },
       icon: 'cube'
     },
@@ -59,7 +63,9 @@ export class AppComponent implements OnInit {
       handler: (): void => {
         this.serviceUrlsService
           .getServiceUrls()
-          .subscribe(({ preziusAnalysisServiceBaseUrl }) => (window.location.href = preziusAnalysisServiceBaseUrl));
+          .subscribe(
+            ({ preziusAnalysisServiceBaseUrl }) => (this.browserWindow.location.href = preziusAnalysisServiceBaseUrl)
+          );
       },
       icon: 'task'
     },
@@ -67,7 +73,7 @@ export class AppComponent implements OnInit {
       i18n: 'i18n.navigation.reporting',
       handler: (): void => {
         this.serviceUrlsService.getServiceUrls().subscribe(({ preziusReportingServiceBaseUrl }) => {
-          window.location.href = preziusReportingServiceBaseUrl;
+          this.browserWindow.location.href = preziusReportingServiceBaseUrl;
         });
       },
       icon: 'analytics'
@@ -92,9 +98,6 @@ export class AppComponent implements OnInit {
           return {
             title: { i18n: 'i18n.application.title' },
             isInternal: false,
-            headerWidget: {
-              isDisabled: true
-            },
             serviceNavigation: {
               languageList: ['de', 'fr', 'it', 'en'],
               isInfoActive: false,
@@ -201,7 +204,7 @@ export class AppComponent implements OnInit {
   private serviceUrlHandler(urlKey: keyof ServiceUrlsResponseDto): () => void {
     return (): void => {
       this.serviceUrlsService.getServiceUrls().subscribe((urls: ServiceUrlsResponseDto) => {
-        window.location.href = urls[urlKey];
+        this.browserWindow.location.href = urls[urlKey];
       });
     };
   }

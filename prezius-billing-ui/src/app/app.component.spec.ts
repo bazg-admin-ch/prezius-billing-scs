@@ -8,6 +8,7 @@ import { QdAuthenticationService, QdClaims, QdConfigService } from '@quadrel-ent
 import { QdDialogAuthSessionEndService, QdShellConfig } from '@quadrel-enterprise-ui/framework';
 import { of } from 'rxjs';
 import { AppComponent } from './app.component';
+import { BROWSER_WINDOW, BrowserWindow } from './services/browser-window';
 import { ServiceUrlsService } from './services/service-urls.service';
 import {
   fakeAuthenticationService,
@@ -23,6 +24,7 @@ const buildProviders = () => [
   { provide: QdDialogAuthSessionEndService, useValue: fakeAuthSupportService },
   { provide: QdAuthenticationService, useValue: fakeAuthenticationService },
   { provide: ServiceUrlsService, useValue: fakeServiceUrlService },
+  { provide: BROWSER_WINDOW, useFactory: (): BrowserWindow => ({ location: { href: '' } }) },
   { provide: QdConfigService, useValue: fakeConfigService },
   { provide: Router, useValue: mockRouter }
 ];
@@ -62,10 +64,6 @@ describe('AppComponent', (): void => {
 
     fixture = TestBed.createComponent(AppComponent);
     component = fixture.componentInstance;
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: { assign: jest.fn() }
-    });
   });
 
   it('should create', (): void => {
@@ -93,7 +91,6 @@ describe('AppComponent', (): void => {
       expect(config.serviceNavigation.showNotifications).toBeTruthy();
       expect(config.serviceNavigation.showEportalServices).toBeTruthy();
       expect(config.serviceNavigation.showProfile).toBeTruthy();
-      expect(config.headerWidget.isDisabled).toBeTruthy();
       expect(config.isFooterSticky).toBeTruthy();
       done();
     });
@@ -353,16 +350,7 @@ describe('AppComponent', (): void => {
     component.shellConfig$.subscribe((config: QdShellConfig): void => {
       expect(config.navigation).toHaveLength(7);
 
-      let capturedHref = '';
-      delete (window as { location?: Location }).location;
-      Object.defineProperty(window, 'location', {
-        configurable: true,
-        value: {
-          set href(url: string) {
-            capturedHref = url;
-          }
-        }
-      });
+      const browserWindow = TestBed.inject(BROWSER_WINDOW);
 
       const expectedNavigation = [
         { i18n: 'i18n.navigation.preziusInfo', icon: 'circleInfo', url: 'http://localhost:4290/prezius-register/' },
@@ -385,7 +373,7 @@ describe('AppComponent', (): void => {
         expect(actual.isCurrent).toBe(expected.isCurrent);
         actual.handler();
         if (expected.url !== null) {
-          expect(capturedHref).toBe(expected.url);
+          expect(browserWindow.location.href).toBe(expected.url);
         } else {
           expect(mockRouter.navigate).toHaveBeenCalledWith(['invoices']);
         }
@@ -425,10 +413,6 @@ describe('AppComponent – FF=false (legacy navigation)', (): void => {
 
     fixture = TestBed.createComponent(AppComponent);
     component = fixture.componentInstance;
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: { assign: jest.fn() }
-    });
   });
 
   it('givenDisabledFeatureFlag_whenNgOnInit_thenLegacyNavigationIsRenderedForUserroles', (done: jest.DoneCallback): void => {

@@ -13,6 +13,7 @@ import ch.admin.bazg.prezius.billing.domain.InvoiceCorrectionStatus;
 import ch.admin.bazg.prezius.billing.domain.InvoiceGenerator;
 import ch.admin.bazg.prezius.billing.domain.InvoiceStatus;
 import ch.admin.bazg.prezius.billing.domain.domainservice.BusinessIdGenerator;
+import ch.admin.bazg.prezius.common.authorization.AuthorizationInfo;
 import ch.admin.bazg.prezius.common.domain.order.ControlOffice;
 import ch.admin.bazg.prezius.event.application.canceled.v1.ApplicationCanceledReferences;
 import ch.admin.bazg.prezius.event.application.canceled.v1.ApplicationReference;
@@ -116,13 +117,13 @@ class InvoiceCorrectionRetryIT extends ITBase {
     @Test
     void givenCorrectionBusinessIdCollision_whenCancelingSingleInvoice_thenRegenerateAndCommitCorrection() {
         storeUsedCorrectionBusinessId();
-        final Invoice invoice = storeInvoice("SAP-ORIGINAL", LocalDate.now().minusDays(1));
+        final Invoice invoice = storeInvoice("SAP-ORIGINAL", LocalDate.now().minusDays(1), BillableKind.MANUAL);
 
         try (final var generator = mockStatic(BusinessIdGenerator.class)) {
             generator.when(() -> BusinessIdGenerator.generateCorrectionBusinessId(anyString(), any()))
                     .thenReturn(USED_ID, FIRST_ID);
 
-            cancelSingleInvoiceUseCase.processByInvoiceId(invoice.getId(), "Collision recovery");
+            cancelSingleInvoiceUseCase.processByInvoiceId(invoice.getId(), "Collision recovery", AuthorizationInfo.createCanAccessAll());
 
             generator.verify(() -> BusinessIdGenerator.generateCorrectionBusinessId(anyString(), any()), times(2));
         }
@@ -186,7 +187,7 @@ class InvoiceCorrectionRetryIT extends ITBase {
     @EnumSource(CancellationEntryPoint.class)
     void givenRepeatedCorrectionBusinessIdCollisions_whenCanceling_thenRollbackAfterThreeAttempts(final CancellationEntryPoint entryPoint) {
         storeUsedCorrectionBusinessId();
-        final Invoice invoice = storeInvoice("SAP-EXHAUSTED", LocalDate.now().minusDays(1));
+        final Invoice invoice = storeInvoice("SAP-EXHAUSTED", LocalDate.now().minusDays(1), entryPoint.billableKind());
 
         try (final var generator = mockStatic(BusinessIdGenerator.class)) {
             generator.when(() -> BusinessIdGenerator.generateCorrectionBusinessId(anyString(), any())).thenReturn(USED_ID);
@@ -204,7 +205,7 @@ class InvoiceCorrectionRetryIT extends ITBase {
     @ParameterizedTest
     @EnumSource(CancellationEntryPoint.class)
     void givenUnrelatedIntegrityViolation_whenCanceling_thenRollbackWithoutRetry(final CancellationEntryPoint entryPoint) {
-        final Invoice invoice = storeInvoice("SAP-INVALID", LocalDate.now().minusDays(1));
+        final Invoice invoice = storeInvoice("SAP-INVALID", LocalDate.now().minusDays(1), entryPoint.billableKind());
 
         try (final var generator = mockStatic(BusinessIdGenerator.class)) {
             generator.when(() -> BusinessIdGenerator.generateCorrectionBusinessId(anyString(), any()))
@@ -241,9 +242,13 @@ class InvoiceCorrectionRetryIT extends ITBase {
     }
 
     private Invoice storeInvoice(final String sapSalesOrderId, final LocalDate paymentDueOn) {
+        return storeInvoice(sapSalesOrderId, paymentDueOn, BillableKind.APPLICATION);
+    }
+
+    private Invoice storeInvoice(final String sapSalesOrderId, final LocalDate paymentDueOn, final BillableKind billableKind) {
         return storageHelper.store(InvoiceGenerator.generate(i -> i
                 .status(InvoiceStatus.SALES_ORDER_CREATED)
-                .billableKind(BillableKind.APPLICATION)
+                .billableKind(billableKind)
                 .office(ControlOffice.BAZG)
                 .sapSalesOrderId(sapSalesOrderId)
                 .creationDate(paymentDueOn.minusDays(30).atStartOfDay())
@@ -285,7 +290,8 @@ class InvoiceCorrectionRetryIT extends ITBase {
 
     private void cancel(final CancellationEntryPoint entryPoint, final Invoice invoice) {
         switch (entryPoint) {
-            case INVOICE -> cancelSingleInvoiceUseCase.processByInvoiceId(invoice.getId(), "Collision recovery");
+            case INVOICE -> cancelSingleInvoiceUseCase.processByInvoiceId(
+                    invoice.getId(), "Collision recovery", AuthorizationInfo.createCanAccessAll());
             case EXPIRED_BATCH -> cancelExpiredInvoicesUseCase.process();
             case KAFKA_MESSAGE -> processApplicationCanceled(
                     new ApplicationCanceledEventBuilder(invoice.getInvoiceItems().getFirst().getBillableId()).build());
@@ -301,7 +307,11 @@ class InvoiceCorrectionRetryIT extends ITBase {
     }
 
     private enum CancellationEntryPoint {
-        INVOICE, EXPIRED_BATCH, KAFKA_MESSAGE
+        INVOICE, EXPIRED_BATCH, KAFKA_MESSAGE;
+
+        BillableKind billableKind() {
+            return this == INVOICE ? BillableKind.MANUAL : BillableKind.APPLICATION;
+        }
     }
 
     @TestConfiguration(proxyBeanMethods = false)

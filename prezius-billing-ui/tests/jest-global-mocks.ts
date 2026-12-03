@@ -1,3 +1,5 @@
+import { deserialize, serialize } from 'node:v8';
+
 const mock = () => {
   let storage: { [key: string]: string } = {};
   return {
@@ -15,3 +17,14 @@ Object.defineProperty(window, 'getComputedStyle', {
   value: () => ['-webkit-appearance']
 });
 (window as any).HTMLElement.prototype.scrollIntoView = function () {};
+
+class MockResizeObserver implements ResizeObserver {
+  observe(): void {}
+
+  unobserve(): void {}
+
+  disconnect(): void {}
+}
+
+globalThis.ResizeObserver = MockResizeObserver;
+globalThis.structuredClone ??= <T>(value: T): T => deserialize(serialize(value));

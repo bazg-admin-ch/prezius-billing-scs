@@ -1,4 +1,4 @@
-import { enableProdMode, importProvidersFrom } from '@angular/core';
+import { enableProdMode, importProvidersFrom, inject, provideZoneChangeDetection } from '@angular/core';
 
 import {
   appSetup,
@@ -7,12 +7,11 @@ import {
   authConfig
 } from './environments/environment';
 import {
-  WEBLATE_RESOURCES,
-  WeblateTranslationResource,
-  LANGUAGE_ENVIRONMENT,
-  qdLanguageLoader
+  QD_CURRENT_ENVIRONMENT,
+  QdWeblateTranslationResource,
+  provideQdLanguage
 } from '@quadrel-enterprise-ui/language';
-import { APP_ENVIRONMENT, QdUiModule } from '@quadrel-enterprise-ui/framework';
+import { APP_ENVIRONMENT, QdFrameworkModule } from '@quadrel-enterprise-ui/framework';
 import { BASE_PATH } from './app/modules/openapi';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { BrowserModule, bootstrapApplication } from '@angular/platform-browser';
@@ -24,11 +23,10 @@ import { featureFlagsReducer } from './app/shared/store/reducers/feature-flags.r
 import { EffectsModule } from '@ngrx/effects';
 import { FeatureFlagEffect } from './app/shared/store/effects/feature-flag.effect';
 import { StoreDevtoolsModule } from '@ngrx/store-devtools';
-import { QdAuthModule } from '@quadrel-enterprise-ui/auth';
-import { TranslateModule } from '@ngx-translate/core';
+import { QdAuthModule, QdConfigService } from '@quadrel-enterprise-ui/auth';
 import { AppComponent } from './app/app.component';
 
-const appTranslationResource: WeblateTranslationResource = {
+const appTranslationResource: QdWeblateTranslationResource = {
   project: 'quadrel',
   component: 'sandbox'
 };
@@ -39,6 +37,7 @@ if (appSetup.production) {
 
 bootstrapApplication(AppComponent, {
   providers: [
+    provideZoneChangeDetection(),
     importProvidersFrom(
       BrowserModule,
       AppRoutingModule,
@@ -52,22 +51,18 @@ bootstrapApplication(AppComponent, {
         logOnly: appSetup.production,
         connectInZone: true
       }),
-      QdUiModule.forRoot(appEnvironment),
-      QdAuthModule.forRoot(appSetup, authConfig),
-      TranslateModule.forRoot(qdLanguageLoader())
+      QdFrameworkModule.forRoot(appEnvironment),
+      QdAuthModule.forRoot(appSetup, authConfig)
     ),
-    {
-      provide: WEBLATE_RESOURCES,
-      useValue: [appTranslationResource]
-    },
     {
       provide: APP_ENVIRONMENT,
       useValue: appEnvironment
     },
     {
-      provide: LANGUAGE_ENVIRONMENT,
-      useValue: appEnvironment
+      provide: QD_CURRENT_ENVIRONMENT,
+      useFactory: (): string => inject(QdConfigService).configSnapshot?.pamsEnvironment
     },
+    provideQdLanguage({ dynamic: [appTranslationResource] }),
     {
       provide: BASE_PATH,
       useValue: backendServiceEndpointWithoutTrailingSlash

@@ -8,6 +8,7 @@ import ch.admin.bazg.prezius.billing.domain.BillableKind;
 import ch.admin.bazg.prezius.billing.domain.Billing;
 import ch.admin.bazg.prezius.billing.domain.InvoiceCorrectionStatus;
 import ch.admin.bazg.prezius.billing.domain.InvoiceItem;
+import ch.admin.bazg.prezius.billing.domain.InvoiceStatus;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -44,4 +45,6 @@ interface SearchInvoicesResponseMapper {
     InvoiceItemDto.BillingTypeEnum mapBillingType(Billing.BillingType billingType);
 
     SearchInvoiceResponseItemDto.CorrectionStatusEnum mapCorrectionStatus(InvoiceCorrectionStatus status);
+
+    SearchInvoiceResponseItemDto.StatusEnum mapStatus(InvoiceStatus status);
 }

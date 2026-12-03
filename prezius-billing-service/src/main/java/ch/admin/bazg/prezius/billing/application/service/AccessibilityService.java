@@ -1,5 +1,6 @@
 package ch.admin.bazg.prezius.billing.application.service;
 
+import ch.admin.bazg.prezius.billing.domain.Invoice;
 import ch.admin.bazg.prezius.billing.domain.InvoiceItem;
 import ch.admin.bazg.prezius.billing.domain.persisted.AnalysisFee;
 import ch.admin.bazg.prezius.billing.domain.valueobjects.AnalysisOrder;
@@ -29,6 +30,10 @@ public class AccessibilityService {
     public void validateAccessibility(final InvoiceItem invoiceItem, final AuthorizationInfo authorizationInfo) {
         this.validateAccessibility(invoiceItem.getOffice(), invoiceItem.getBusinessPartnerId(),
                                     invoiceItem.getIntermediaryBusinessPartnerId(), authorizationInfo);
+    }
+
+    public void validateAccessibility(final Invoice invoice, final AuthorizationInfo authorizationInfo) {
+        this.validateAccessibility(invoice.getOffice(), null, null, authorizationInfo);
     }
 
     private void validateAccessibility(

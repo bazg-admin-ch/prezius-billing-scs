@@ -77,7 +77,7 @@ class SearchInvoicesResponseMapperTest {
         assertThat(firstInvoiceDto.getCreationDate()).isEqualTo(invoice.getCreationDate().toLocalDate());
         assertThat(firstInvoiceDto.getTotalCostsWithVat()).isEqualTo(invoice.getTotalCostsWithVat());
         assertThat(firstInvoiceDto.getBillableKind().getValue()).isEqualTo(invoice.getBillableKind().name());
-        assertThat(firstInvoiceDto.getStatus()).isEqualTo(invoice.getStatus().name());
+        assertThat(firstInvoiceDto.getStatus().getValue()).isEqualTo(invoice.getStatus().name());
         assertThat(firstInvoiceDto.getInvoiceDocumentDeeplink()).isEqualTo(invoiceDocumentLink);
         assertThat(firstInvoiceDto.getItems()).hasSize(1);
         assertThat(firstInvoiceDto.getItems().getFirst().getId()).isEqualTo(invoiceItem.getId());
@@ -132,6 +132,22 @@ class SearchInvoicesResponseMapperTest {
     void mapBillingType_whenNull_thenReturnsNull() {
         final var result = searchInvoicesResponseMapper.mapBillingType(null);
         
+        assertThat(result).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(InvoiceStatus.class)
+    void mapStatus_whenCalledWithAllValues_thenMapsCorrectly(final InvoiceStatus status) {
+        final var result = searchInvoicesResponseMapper.mapStatus(status);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getValue()).isEqualTo(status.name());
+    }
+
+    @Test
+    void mapStatus_whenNull_thenReturnsNull() {
+        final var result = searchInvoicesResponseMapper.mapStatus(null);
+
         assertThat(result).isNull();
     }
 

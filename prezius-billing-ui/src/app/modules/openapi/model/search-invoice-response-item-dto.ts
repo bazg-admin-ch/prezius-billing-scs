@@ -16,7 +16,7 @@ export interface SearchInvoiceResponseItemDto {
     businessId?: string;
     businessPartner?: string;
     intermediaryBusinessPartner?: string;
-    status?: string;
+    status?: SearchInvoiceResponseItemDto.StatusEnum;
     businessPartnerId?: string;
     intermediaryBusinessPartnerId?: string;
     office?: ControlOffice;
@@ -29,6 +29,14 @@ export interface SearchInvoiceResponseItemDto {
     items?: Array<InvoiceItemDto>;
 }
 export namespace SearchInvoiceResponseItemDto {
+    export const StatusEnum = {
+        Requested: 'REQUESTED',
+        SalesOrderCreated: 'SALES_ORDER_CREATED',
+        Rejected: 'REJECTED',
+        Paid: 'PAID',
+        Canceled: 'CANCELED'
+    } as const;
+    export type StatusEnum = typeof StatusEnum[keyof typeof StatusEnum];
     export const BillableKindEnum = {
         Application: 'APPLICATION',
         Registration: 'REGISTRATION',
