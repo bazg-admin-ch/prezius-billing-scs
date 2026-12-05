@@ -6,6 +6,7 @@ import ch.admin.bazg.prezius.billing.common.generators.BillingGenerator;
 import ch.admin.bazg.prezius.billing.common.generators.BillingPositionGenerator;
 import ch.admin.bazg.prezius.billing.domain.BillableKind;
 import ch.admin.bazg.prezius.billing.domain.BusinessPartner;
+import ch.admin.bazg.prezius.billing.domain.ExternalInvoiceRecipient;
 import ch.admin.bazg.prezius.billing.domain.FeeRubric;
 import ch.admin.bazg.prezius.billing.domain.Invoice;
 import ch.admin.bazg.prezius.billing.domain.InvoiceCorrection;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.runner.RunWith;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -87,6 +89,9 @@ class PajarCreateSalesOrderCommandBuilderTest {
         final var invoiceRequest = payload.getInvoiceRequest();
 
         assertThat(invoiceRequest.getOrderPartners().getPartnNumb()).isEqualTo(BUSINESS_PARTNER_ID.toString());
+        assertThat(command.getType().getVersion()).isEqualTo("2.5.0");
+        assertThat(invoiceRequest.getOrderPartners().getAddrLink()).isNull();
+        assertThat(invoiceRequest.getPartnerAddress()).isNull();
         assertThat(invoiceRequest.getOrderPartners().getPartnRole()).isEqualTo("AG");
         assertThat(invoiceRequest.getPartners()).hasSize(3);
         assertThat(invoiceRequest.getPartners().getFirst().getPartnNumb()).isEqualTo(BUSINESS_PARTNER_ID.toString());
@@ -500,6 +505,48 @@ class PajarCreateSalesOrderCommandBuilderTest {
                 .allMatch(material -> List.of(InvoicingCreateSalesOrderCommandConstants.MATERIAL_ANALYSIS_NO_VAT,
                                                     InvoicingCreateSalesOrderCommandConstants.MATERIAL_OTHER_NO_VAT,
                                                     InvoicingCreateSalesOrderCommandConstants.MATERIAL_SHIPPING_FEES_NO_VAT).contains(material));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void givenExternalRecipient_whenBuildingOriginalOrCorrectionCommand_thenIncludeCpdDebtorAndStoredAddress(final boolean correction) {
+        final var recipient = ExternalInvoiceRecipient.createNew(
+                "Max Muster", "Bahnhofstrasse", "12a", "Bern", "3003", "CH", "de");
+        final var invoice = InvoiceGenerator.generate(i -> i
+                .businessPartnerId(null)
+                .externalRecipient(recipient)
+                .office(ControlOffice.BIEC)
+                .billableKind(BillableKind.MANUAL)
+                .correction(InvoiceCorrection.builder()
+                        .salesOrderRequestId(CORRECTION_SALES_ORDER_ID)
+                        .businessId(CORRECTION_BUSINESS_ID)
+                        .referencedSapSalesOrderId(REFERENCED_SAP_SALES_ORDER_ID)
+                        .positionCorrectionSnapshot(new PositionCorrectionSnapshot(List.of(
+                                new UpdatedPosition(FeeRubric.HALLMARKING,
+                                        new BigDecimal("100.00"), new BigDecimal("80.00")))))
+                        .status(InvoiceCorrectionStatus.REQUESTED)
+                        .build()));
+        ReflectionTestUtils.setField(invoice, "id", INVOICE_ID);
+        final var builderUnderTest = PajarCreateSalesOrderCommandBuilder.builder()
+                .invoice(invoice)
+                .businessPartner(recipient)
+                .idempotenceId("cpd-command")
+                .controlOffice(ControlOffice.BIEC)
+                .manualBilling(BillingGenerator.generateForManual())
+                .correction(correction);
+
+        final var command = builderUnderTest.build();
+
+        assertThat(command.getType().getVersion()).isEqualTo("2.5.0");
+        final var request = command.getPayload().getInvoiceRequest();
+        assertThat(request.getPartners()).singleElement().satisfies(partner -> {
+            assertThat(partner.getPartnNumb()).isEqualTo("532600527");
+            assertThat(partner.getPartnRole()).isEqualTo("AG");
+        });
+        assertThat(request.getOrderPartners().getPartnNumb()).isEqualTo("532600527");
+        assertThat(request.getOrderPartners().getPartnRole()).isEqualTo("AG");
+        assertThat(request.getOrderPartners().getAddrLink()).isEqualTo("1");
+        assertThat(request.getPartnerAddress().getAddrNo()).isEqualTo(request.getOrderPartners().getAddrLink());
     }
 
     private PajarCreateSalesOrderCommand createCommand(final List<HallmarkingBilling> hallmarkingBillings, final List<AnalysisBilling> analysisBillings, final String addressCountry) {

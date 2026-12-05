@@ -1,7 +1,6 @@
 package ch.admin.bazg.prezius.billing.adapter.in.rest.ui.invoice.manual;
 
 import ch.admin.bazg.prezius.billing.application.ports.out.message.PublishTransactionalEventsPort;
-import ch.admin.bazg.prezius.billing.application.service.PublishSalesOrderCommandService;
 import ch.admin.bazg.prezius.billing.common.ITBase;
 import ch.admin.bazg.prezius.billing.domain.BillableKind;
 import ch.admin.bazg.prezius.billing.domain.Invoice;
@@ -10,14 +9,19 @@ import ch.admin.bit.jeap.security.resource.semanticAuthentication.SemanticApplic
 import ch.admin.bit.jeap.security.resource.token.JeapAuthenticationToken;
 import ch.admin.bit.jeap.security.test.resource.JeapAuthenticationTestTokenBuilder;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.togglz.core.context.FeatureContext;
+import org.togglz.core.repository.FeatureState;
 
+import static ch.admin.bazg.prezius.billing.config.FeatureFlags.DFEA_4857_EXTERNAL_INVOICE_AND_PARTIAL_CORRECTION;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -48,12 +52,15 @@ class GenerateManualInvoiceItemRestControllerWithStorageIT extends ITBase {
     @MockitoBean
     private PublishTransactionalEventsPort publishTransactionalEventsPort;
 
-    @MockitoBean
-    private PublishSalesOrderCommandService publishSalesOrderCommandService;
-
     @BeforeEach
     void setUp() {
+        restoreFeatureFlag();
         storageHelper.store(businessPartnerGenerator.generate(bp -> bp.id(BUSINESS_PARTNER_ID)));
+    }
+
+    @AfterEach
+    void restoreFeatureFlag() {
+        FeatureContext.getFeatureManager().setFeatureState(new FeatureState(DFEA_4857_EXTERNAL_INVOICE_AND_PARTIAL_CORRECTION, true));
     }
 
     @Test
@@ -219,7 +226,8 @@ class GenerateManualInvoiceItemRestControllerWithStorageIT extends ITBase {
     }
 
     @Test
-    void createManualInvoiceItem_whenExternalRecipientForBazgOffice_thenReturnUnprocessableEntityAndStoreNoInvoice() throws Exception {
+    void givenFeatureDisabled_whenCreatingExternalBazgInvoice_thenReturnConflictAndStoreNoInvoice() throws Exception {
+        FeatureContext.getFeatureManager().setFeatureState(new FeatureState(DFEA_4857_EXTERNAL_INVOICE_AND_PARTIAL_CORRECTION, false));
         final JeapAuthenticationToken authenticationToken = JeapAuthenticationTestTokenBuilder.create()
                 .withUserRoles(BILLING_UPDATE_ROLE_TENANT_BAZG)
                 .build();
@@ -228,10 +236,26 @@ class GenerateManualInvoiceItemRestControllerWithStorageIT extends ITBase {
                         .with(authentication(authenticationToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(externalRecipientRequestBody("BIEC", "Max Muster", "CH", "de", null)))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isConflict());
 
         assertThat(invoiceRepository.findAll()).isEmpty();
         assertThat(invoiceItemRepository.findAll()).isEmpty();
+        verifyNoInteractions(publishTransactionalEventsPort);
+    }
+
+    @Test
+    void givenExternalBazgRecipient_whenCreatingInvoice_thenReturnNoContentAndStoreRecipient() throws Exception {
+        final JeapAuthenticationToken authenticationToken = JeapAuthenticationTestTokenBuilder.create()
+                .withUserRoles(BILLING_UPDATE_ROLE_TENANT_BAZG)
+                .build();
+
+        mockMvc.perform(post(API_PATH)
+                        .with(authentication(authenticationToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(externalRecipientRequestBody("BIEC", "Max Muster", "CH", "de", null)))
+                .andExpect(status().isNoContent());
+
+        assertThat(invoiceRepository.count()).isEqualTo(1);
     }
 
     @Test

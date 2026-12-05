@@ -12,7 +12,7 @@
 
     <groupId>ch.admin.bazg.prezius</groupId>
     <artifactId>prezius-billing-scs</artifactId>
-    <version>0.3.1-SNAPSHOT</version>
+    <version>0.3.2-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <url>https://github.com/bazg-admin-ch/prezius-billing-scs</url>

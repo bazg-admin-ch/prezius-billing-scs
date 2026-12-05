@@ -15,6 +15,7 @@ import ch.admin.bazg.prezius.billing.domain.domainservice.manualbilling.ManualBi
 import ch.admin.bazg.prezius.billing.domain.exception.BusinessPartnerNotFoundException;
 import ch.admin.bazg.prezius.billing.domain.persisted.ManualBilling;
 import ch.admin.bazg.prezius.billing.domain.persisted.ManualBillingPosition;
+import ch.admin.bazg.prezius.common.domain.order.Tenant;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +23,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.UUID;
+
+import static ch.admin.bazg.prezius.billing.config.FeatureFlags.DFEA_4857_EXTERNAL_INVOICE_AND_PARTIAL_CORRECTION;
 
 @Component
 @RequiredArgsConstructor
@@ -37,6 +40,7 @@ class CreateManualInvoiceItemHandler implements CreateManualInvoiceItemUseCase {
 
     @Override
     public void process(final Input input) {
+        validateExternalRecipientSupported(input);
         final InvoiceRecipient recipient = input.externalRecipient() != null ? toExternalRecipient(input.externalRecipient()) : getBusinessPartner(input.businessPartnerId());
 
         final InvoiceItem storedInvoiceItem = createInvoiceItem(input, recipient);
@@ -46,6 +50,13 @@ class CreateManualInvoiceItemHandler implements CreateManualInvoiceItemUseCase {
 
         log.info("CreateManualInvoiceItemUseCase: Created invoiceItem {} with invoice {} for manual billing {}",
                 storedInvoiceItem.getId(), storedInvoice.getId(), input.billableBusinessId());
+    }
+
+    private void validateExternalRecipientSupported(final Input input) {
+        if (input.externalRecipient() != null && input.controlOffice().getTenant() == Tenant.BAZG
+                && !DFEA_4857_EXTERNAL_INVOICE_AND_PARTIAL_CORRECTION.isActive()) {
+            throw new ExternalInvoiceRecipientNotEnabledException();
+        }
     }
 
     private BusinessPartner getBusinessPartner(final String businessPartnerId) {

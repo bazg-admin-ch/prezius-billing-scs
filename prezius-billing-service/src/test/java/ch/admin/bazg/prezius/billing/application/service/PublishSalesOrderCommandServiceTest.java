@@ -10,12 +10,16 @@ import ch.admin.bazg.prezius.billing.domain.persisted.BusinessPartnerGenerator;
 import ch.admin.bazg.prezius.common.domain.order.ControlOffice;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -84,6 +88,28 @@ class PublishSalesOrderCommandServiceTest {
         assertThrows(BusinessPartnerNotFoundException.class, () -> publishSalesOrderCommandService.publishInvoiceCreation(invoice));
         verifyNoInteractions(publishTransactionalEventsPort);
     }
+
+    @ParameterizedTest
+    @MethodSource("correctionAndRetryPublications")
+    void givenExternalRecipient_whenPublishingCorrectionOrRetry_thenUseStoredRecipientWithoutLookup(final Publication publication) {
+        final Invoice invoice = Invoice.createNewForManual(externalRecipient(), List.of(), ControlOffice.BIEC);
+
+        publication.publish().accept(publishSalesOrderCommandService, invoice);
+
+        verify(publishTransactionalEventsPort).publishCreateSalesOrderCommand(
+                eq(invoice), eq(invoice.getExternalRecipient()), isNull(), eq(publication.retry()), eq(publication.correction()));
+        verify(publishTransactionalEventsPort, never()).publishInvoiceCreatedEvent(any());
+        verifyNoInteractions(getBusinessPartnersLocalPort);
+    }
+
+    private static Stream<Publication> correctionAndRetryPublications() {
+        return Stream.of(
+                new Publication(PublishSalesOrderCommandService::publishCorrection, false, true),
+                new Publication(PublishSalesOrderCommandService::publishCorrectionRetry, true, true),
+                new Publication(PublishSalesOrderCommandService::publishRetry, true, false));
+    }
+
+    private record Publication(BiConsumer<PublishSalesOrderCommandService, Invoice> publish, boolean retry, boolean correction) {}
 
     private static ExternalInvoiceRecipient externalRecipient() {
         return ExternalInvoiceRecipient.builder()

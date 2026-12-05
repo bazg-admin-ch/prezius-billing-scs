@@ -4,7 +4,6 @@ import ch.admin.bazg.prezius.billing.application.inputvalidators.ValidCountryCod
 import ch.admin.bazg.prezius.billing.application.inputvalidators.ValidManualInvoiceRecipient;
 import ch.admin.bazg.prezius.billing.domain.FeeRubric;
 import ch.admin.bazg.prezius.common.domain.order.ControlOffice;
-import ch.admin.bazg.prezius.common.domain.order.Tenant;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
@@ -60,11 +59,6 @@ public interface CreateManualInvoiceItemUseCase {
                     .allMatch(feeRubric -> feeRubric == FeeRubric.HALLMARKING);
         }
 
-        @AssertTrue(message = "external recipient is not supported for BAZG control offices")
-        public boolean isExternalRecipientSupportedForControlOffice() {
-            return externalRecipient == null || controlOffice == null || controlOffice.getTenant() != Tenant.BAZG;
-        }
-
         public record Position(
                 @NotNull FeeRubric feeRubric,
                 @NotNull @DecimalMin("0") BigDecimal costNoVat
@@ -81,4 +75,3 @@ public interface CreateManualInvoiceItemUseCase {
         ) {}
     }
 }
-

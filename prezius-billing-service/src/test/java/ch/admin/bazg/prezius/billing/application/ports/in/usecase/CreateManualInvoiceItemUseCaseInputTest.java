@@ -18,7 +18,6 @@ class CreateManualInvoiceItemUseCaseInputTest {
     private static final String BAZG_EMPLOYEE_CONTROL_OFFICE_MESSAGE = "control office CDFC is not allowed for BAZG employees";
     private static final String NE_EMPLOYEE_CONTROL_OFFICE_MESSAGE = "only control office CDFC is allowed for NE employees";
     private static final String NE_EMPLOYEE_FEE_RUBRIC_MESSAGE = "for NE employees only fee rubric HALLMARKING is allowed";
-    private static final String EXTERNAL_RECIPIENT_MESSAGE = "external recipient is not supported for BAZG control offices";
 
     private static final CreateManualInvoiceItemUseCase.Input.ExternalRecipient EXTERNAL_RECIPIENT =
             new CreateManualInvoiceItemUseCase.Input.ExternalRecipient("Max Muster", "Bahnhofstrasse", "12a", "Bern", "3003", "CH", "de");
@@ -64,12 +63,6 @@ class CreateManualInvoiceItemUseCaseInputTest {
                 ControlOffice.CDFC, null, false);
 
         assertThat(violationMessages(input)).containsExactly(NE_EMPLOYEE_FEE_RUBRIC_MESSAGE);
-    }
-
-    @Test
-    void whenExternalRecipientForBazgOffice_thenViolation() {
-        assertThat(violationMessages(input(null, ControlOffice.BIEC, EXTERNAL_RECIPIENT, true, FeeRubric.HALLMARKING)))
-                .containsExactly(EXTERNAL_RECIPIENT_MESSAGE);
     }
 
     @Test

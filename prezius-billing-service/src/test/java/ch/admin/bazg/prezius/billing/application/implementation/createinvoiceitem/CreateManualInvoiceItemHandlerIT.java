@@ -2,7 +2,6 @@ package ch.admin.bazg.prezius.billing.application.implementation.createinvoiceit
 
 import ch.admin.bazg.prezius.billing.application.ports.in.usecase.CreateManualInvoiceItemUseCase;
 import ch.admin.bazg.prezius.billing.application.ports.out.message.PublishTransactionalEventsPort;
-import ch.admin.bazg.prezius.billing.application.service.PublishSalesOrderCommandService;
 import ch.admin.bazg.prezius.billing.common.ITBase;
 import ch.admin.bazg.prezius.billing.domain.BillableKind;
 import ch.admin.bazg.prezius.billing.domain.Billing;
@@ -18,13 +17,17 @@ import ch.admin.bazg.prezius.common.domain.order.Tenant;
 import jakarta.validation.ConstraintViolationException;
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
+import org.togglz.core.context.FeatureContext;
+import org.togglz.core.repository.FeatureState;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -33,10 +36,16 @@ import java.util.List;
 
 import static ch.admin.bazg.prezius.billing.domain.FeeRubric.ANALYSIS_AND_EXPERTISE_WITH_VAT;
 import static ch.admin.bazg.prezius.billing.domain.FeeRubric.HALLMARKING;
+import static ch.admin.bazg.prezius.billing.config.FeatureFlags.DFEA_4857_EXTERNAL_INVOICE_AND_PARTIAL_CORRECTION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -47,16 +56,21 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
 
     @MockitoBean
     private PublishTransactionalEventsPort publishTransactionalEventsPort;
-    @MockitoBean
-    private PublishSalesOrderCommandService publishSalesOrderCommandService;
 
     @BeforeEach
     void setUp() {
         storageHelper.store(businessPartnerGenerator.generate(bp -> bp.id("bp_001")));
     }
 
-    @Test
-    void whenValidInput_thenCreateInvoiceItemAndInvoice() {
+    @AfterEach
+    void restoreFeatureFlag() {
+        setFeatureFlag(true);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void givenEitherFeatureFlagState_whenRegisteredRecipient_thenCreateInvoiceItemAndInvoice(final boolean enabled) {
+        setFeatureFlag(enabled);
         final var input = new CreateManualInvoiceItemUseCase.Input(
                 "bp_001",
                 "MANUAL-2025-001",
@@ -78,7 +92,7 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
         final ArgumentCaptor<Billing> billingCaptor = ArgumentCaptor.forClass(Billing.class);
         final ArgumentCaptor<Invoice> invoiceCaptor = ArgumentCaptor.forClass(Invoice.class);
         verify(publishTransactionalEventsPort).publishBillingCreatedEvent(billingCaptor.capture());
-        verify(publishSalesOrderCommandService).publishInvoiceCreation(invoiceCaptor.capture());
+        verify(publishTransactionalEventsPort).publishInvoiceCreatedEvent(invoiceCaptor.capture());
 
         assertThat(billingCaptor.getValue().getInvoiceItem().getInvoice().getId())
                 .isEqualTo(invoiceCaptor.getValue().getId())
@@ -108,15 +122,19 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
         if (expectedIsValid) {
             assertDoesNotThrow(() -> handlerUnderTest.process(input));
             verify(publishTransactionalEventsPort).publishBillingCreatedEvent(any());
-            verify(publishSalesOrderCommandService).publishInvoiceCreation(any());
+            verify(publishTransactionalEventsPort).publishInvoiceCreatedEvent(any());
         } else {
             assertThrows(ConstraintViolationException.class, () -> handlerUnderTest.process(input));
-            verifyNoInteractions(publishTransactionalEventsPort, publishSalesOrderCommandService);
+            verifyNoInteractions(publishTransactionalEventsPort);
         }
     }
 
-    @Test
-    void whenExternalRecipientForNeOffice_thenCreateInvoiceWithExternalRecipientAndNoBusinessPartnerId() {
+    @ParameterizedTest
+    @CsvSource({"BIEC, true", "CDFC, true", "CDFC, false"})
+    void givenSupportedExternalRecipient_whenCreatingInvoice_thenPersistAddressAndPublishForTenant(
+            final ControlOffice office, final boolean enabled) {
+        setFeatureFlag(enabled);
+        businessPartnerRepository.deleteAll();
         final var input = new CreateManualInvoiceItemUseCase.Input(
                 null,
                 "MANUAL-2025-002",
@@ -124,39 +142,52 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
                         HALLMARKING,
                         new BigDecimal("150.0")
                 )),
-                ControlOffice.CDFC,
+                office,
                 new CreateManualInvoiceItemUseCase.Input.ExternalRecipient(
                         "Max Muster", "Bahnhofstrasse", "12a", "Bern", "3003", "CH", "de"),
-                false);
+                office != ControlOffice.CDFC);
 
         handlerUnderTest.process(input);
 
         final Invoice foundInvoice = invoiceRepository.findAll().getFirst();
         assertThat(foundInvoice.getBusinessPartnerId()).isNull();
         assertThat(foundInvoice.getExternalRecipient().getName()).isEqualTo("Max Muster");
+        assertThat(foundInvoice.getExternalRecipient().getAddressStreet()).isEqualTo("Bahnhofstrasse");
+        assertThat(foundInvoice.getExternalRecipient().getAddressNumber()).isEqualTo("12a");
+        assertThat(foundInvoice.getExternalRecipient().getAddressCity()).isEqualTo("Bern");
+        assertThat(foundInvoice.getExternalRecipient().getAddressZipCode()).isEqualTo("3003");
         assertThat(foundInvoice.getExternalRecipient().getAddressCountry()).isEqualTo("CH");
         assertThat(foundInvoice.getExternalRecipient().getCorrespondenceLanguage()).isEqualTo("de");
         assertThat(invoiceItemRepository.findAll().getFirst().getBusinessPartnerId()).isNull();
-        verify(publishSalesOrderCommandService).publishInvoiceCreation(any());
+        if (office == ControlOffice.CDFC) {
+            verify(publishTransactionalEventsPort, never()).publishCreateSalesOrderCommand(any(), any(), any(), anyBoolean(), anyBoolean());
+        } else {
+            verify(publishTransactionalEventsPort).publishCreateSalesOrderCommand(
+                    argThat(invoice -> invoice.getId().equals(foundInvoice.getId())),
+                    argThat(recipient -> recipient.getId() == null && recipient.getName().equals("Max Muster")),
+                    isNull(), eq(false), eq(false));
+        }
+        verify(publishTransactionalEventsPort).publishInvoiceCreatedEvent(any());
+        verify(publishTransactionalEventsPort).publishBillingCreatedEvent(any());
     }
 
     @Test
-    void whenExternalRecipientForBazgOffice_thenThrowConstraintViolationException() {
-        final var input = new CreateManualInvoiceItemUseCase.Input(
-                null,
-                "MANUAL-2025-003",
-                List.of(new CreateManualInvoiceItemUseCase.Input.Position(
-                        HALLMARKING,
-                        new BigDecimal("150.0")
-                )),
-                ControlOffice.BIEC,
-                new CreateManualInvoiceItemUseCase.Input.ExternalRecipient(
-                        "Max Muster", "Bahnhofstrasse", "12a", "Bern", "3003", "CH", "de"),
-                true);
+    void givenFeatureDisabled_whenCreatingExternalBazgInvoice_thenRejectBeforePersistenceAndPublication() {
+        setFeatureFlag(false);
+        final var input = new CreateManualInvoiceItemUseCase.Input(null, "EXTERNAL",
+                List.of(new CreateManualInvoiceItemUseCase.Input.Position(HALLMARKING, BigDecimal.TEN)),
+                ControlOffice.BIEC, new CreateManualInvoiceItemUseCase.Input.ExternalRecipient(
+                        "Max Muster", "Bahnhofstrasse", "12a", "Bern", "3003", "CH", "de"), true);
 
-        assertThrows(ConstraintViolationException.class, () -> handlerUnderTest.process(input));
-        verifyNoInteractions(publishTransactionalEventsPort, publishSalesOrderCommandService);
+        assertThrows(ExternalInvoiceRecipientNotEnabledException.class, () -> handlerUnderTest.process(input));
+
         assertThat(invoiceRepository.findAll()).isEmpty();
+        assertThat(invoiceItemRepository.findAll()).isEmpty();
+        verifyNoInteractions(publishTransactionalEventsPort);
+    }
+
+    private static void setFeatureFlag(final boolean enabled) {
+        FeatureContext.getFeatureManager().setFeatureState(new FeatureState(DFEA_4857_EXTERNAL_INVOICE_AND_PARTIAL_CORRECTION, enabled));
     }
 
     @Test
@@ -176,7 +207,7 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
 
         assertThat(invoiceItemRepository.findAll()).isEmpty();
         assertThat(invoiceRepository.findAll()).isEmpty();
-        verifyNoInteractions(publishTransactionalEventsPort, publishSalesOrderCommandService);
+        verifyNoInteractions(publishTransactionalEventsPort);
     }
 
     @Test
@@ -190,7 +221,7 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
         );
 
         assertThrows(ConstraintViolationException.class, () -> handlerUnderTest.process(input));
-        verifyNoInteractions(publishTransactionalEventsPort, publishSalesOrderCommandService);
+        verifyNoInteractions(publishTransactionalEventsPort);
     }
 
     @Test
@@ -205,7 +236,7 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
 
         assertThrows(ConstraintViolationException.class, () -> handlerUnderTest.process(input));
         assertThat(invoiceRepository.findAll()).isEmpty();
-        verifyNoInteractions(publishTransactionalEventsPort, publishSalesOrderCommandService);
+        verifyNoInteractions(publishTransactionalEventsPort);
     }
 
     @Test
@@ -226,7 +257,7 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
         assertThat(foundInvoice.getOffice()).isEqualTo(ControlOffice.BIEC);
         assertThat(foundInvoice.getBusinessId()).matches("^\\d{6}-PMIS-02-\\d{6}$");
         final ArgumentCaptor<Invoice> invoiceCaptor = ArgumentCaptor.forClass(Invoice.class);
-        verify(publishSalesOrderCommandService).publishInvoiceCreation(invoiceCaptor.capture());
+        verify(publishTransactionalEventsPort).publishInvoiceCreatedEvent(invoiceCaptor.capture());
         assertThat(invoiceCaptor.getValue().getOffice()).isEqualTo(ControlOffice.BIEC);
     }
 
@@ -250,7 +281,7 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
         assertThat(foundInvoice.getTenant()).isEqualTo(Tenant.NE);
         assertThat(foundInvoice.getBusinessId()).matches("^\\d{6}-PMIS-09-\\d{6}$");
         final ArgumentCaptor<Invoice> invoiceCaptor = ArgumentCaptor.forClass(Invoice.class);
-        verify(publishSalesOrderCommandService).publishInvoiceCreation(invoiceCaptor.capture());
+        verify(publishTransactionalEventsPort).publishInvoiceCreatedEvent(invoiceCaptor.capture());
         assertThat(invoiceCaptor.getValue().getOffice()).isEqualTo(ControlOffice.CDFC);
     }
 
@@ -268,7 +299,7 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
 
         assertThat(invoiceItemRepository.findAll()).isEmpty();
         assertThat(invoiceRepository.findAll()).isEmpty();
-        verifyNoInteractions(publishTransactionalEventsPort, publishSalesOrderCommandService);
+        verifyNoInteractions(publishTransactionalEventsPort);
     }
 
     @Test
@@ -288,7 +319,7 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
 
         assertThat(invoiceItemRepository.findAll()).isEmpty();
         assertThat(invoiceRepository.findAll()).isEmpty();
-        verifyNoInteractions(publishTransactionalEventsPort, publishSalesOrderCommandService);
+        verifyNoInteractions(publishTransactionalEventsPort);
     }
 
     @Test
@@ -305,7 +336,7 @@ class CreateManualInvoiceItemHandlerIT extends ITBase {
 
         assertThat(invoiceItemRepository.findAll()).isEmpty();
         assertThat(invoiceRepository.findAll()).isEmpty();
-        verifyNoInteractions(publishTransactionalEventsPort, publishSalesOrderCommandService);
+        verifyNoInteractions(publishTransactionalEventsPort);
     }
 
     @Test

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Send external invoice recipients to Pajar using the CPD debtor and stored recipient address, and allow BAZG external invoices when the feature is enabled.
+
 ## 0.3.1
 
 - Remove obsolete private documentation links from API metadata and clarify the public contribution policy.

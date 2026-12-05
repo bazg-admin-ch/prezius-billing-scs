@@ -10,10 +10,12 @@ import ch.admin.bazg.pajar.infrastructure.kafka.event.OrderPartner;
 import ch.admin.bazg.pajar.infrastructure.kafka.event.OrderPartners;
 import ch.admin.bazg.pajar.infrastructure.kafka.event.OrderSchedulesIn;
 import ch.admin.bazg.pajar.infrastructure.kafka.event.OrderText;
+import ch.admin.bazg.pajar.infrastructure.kafka.event.PartnerAddress;
 import ch.admin.bazg.pajar.infrastructure.kafka.event.PajarCreateSalesOrderCommand;
 import ch.admin.bazg.pajar.infrastructure.kafka.event.PajarCreateSalesOrderPayload;
 import ch.admin.bazg.prezius.billing.domain.BillableKind;
 import ch.admin.bazg.prezius.billing.domain.BusinessPartner;
+import ch.admin.bazg.prezius.billing.domain.ExternalInvoiceRecipient;
 import ch.admin.bazg.prezius.billing.domain.InvoiceRecipient;
 import ch.admin.bazg.prezius.billing.domain.FeeRubric;
 import ch.admin.bazg.prezius.billing.domain.Invoice;
@@ -29,6 +31,7 @@ import ch.admin.bazg.prezius.billing.domain.valueobjects.UpdatedPosition;
 import ch.admin.bazg.prezius.common.domain.order.ControlOffice;
 import ch.admin.bit.jeap.command.avro.AvroCommandBuilder;
 import lombok.Getter;
+import org.mapstruct.factory.Mappers;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -70,6 +73,10 @@ import static ch.admin.bazg.prezius.billing.adapter.out.kafka.InvoicingCreateSal
 
 @Getter
 class PajarCreateSalesOrderCommandBuilder extends AvroCommandBuilder<PajarCreateSalesOrderCommandBuilder, PajarCreateSalesOrderCommand> {
+
+    private static final String CPD_PARTNER_NUMBER = "532600527";
+    private static final String CPD_ADDRESS_LINK = "1";
+    private static final ExternalRecipientPartnerAddressMapper PARTNER_ADDRESS_MAPPER = Mappers.getMapper(ExternalRecipientPartnerAddressMapper.class);
 
     private Invoice invoice;
     private ManualBilling manualBilling = null;
@@ -168,6 +175,7 @@ class PajarCreateSalesOrderCommandBuilder extends AvroCommandBuilder<PajarCreate
                         .setOrderHeaderIn(buildHeaderIn())
                         .setPartners(buildPartners())
                         .setOrderPartners(buildOrderPartners())
+                        .setPartnerAddress(buildPartnerAddress())
                         .setOrderText(buildOrderText())
                         .setInvoicingItems(buildInvoicingItems())
                         .build())
@@ -194,7 +202,7 @@ class PajarCreateSalesOrderCommandBuilder extends AvroCommandBuilder<PajarCreate
     }
 
     private List<OrderPartner> buildPartners() {
-        final List<OrderPartner> partners = new ArrayList<>(List.of(buildPartner(PARTN_ROLE, businessPartner.getId())));
+        final List<OrderPartner> partners = new ArrayList<>(List.of(buildPartner(PARTN_ROLE, recipientPartnerNumber())));
 
         if (intermediaryBusinessPartner != null) {
             // intermediaries must be defined with two different roles (business reasons)
@@ -218,9 +226,20 @@ class PajarCreateSalesOrderCommandBuilder extends AvroCommandBuilder<PajarCreate
             return null; // for applications we do not need OrderPartners
         }
         return OrderPartners.newBuilder()
-                .setPartnNumb(businessPartner.getId())
+                .setPartnNumb(recipientPartnerNumber())
                 .setPartnRole(PARTN_ROLE)
+                .setAddrLink(businessPartner instanceof ExternalInvoiceRecipient ? CPD_ADDRESS_LINK : null)
                 .build();
+    }
+
+    private String recipientPartnerNumber() {
+        return businessPartner instanceof ExternalInvoiceRecipient ? CPD_PARTNER_NUMBER : businessPartner.getId();
+    }
+
+    private PartnerAddress buildPartnerAddress() {
+        return businessPartner instanceof ExternalInvoiceRecipient recipient
+                ? PARTNER_ADDRESS_MAPPER.toPartnerAddress(recipient, CPD_ADDRESS_LINK)
+                : null;
     }
 
     private List<InvoicingItem> buildInvoicingItems() {

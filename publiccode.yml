@@ -1,7 +1,7 @@
 publiccodeYmlVersion: 0.4.0
 name: prezius-billing-scs
 url: https://github.com/bazg-admin-ch/prezius-billing-scs
-softwareVersion: "0.3.1"
+softwareVersion: "0.3.2"
 platforms:
   - web
 categories:
