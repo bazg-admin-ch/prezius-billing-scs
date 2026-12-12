@@ -79,4 +79,17 @@ class ManualBillingTest {
         assertThat(result).isEmpty();
     }
 
+    @Test
+    void givenImmutablePositionsList_whenAddingPosition_thenAppendPositionAndSetBillingReference() {
+        final var existingPosition = ManualBillingPosition.createNew(1, FeeRubric.HALLMARKING, new BigDecimal("100.00"));
+        final var newPosition = ManualBillingPosition.createNew(2, FeeRubric.OTHER_SERVICES_NO_VAT, new BigDecimal("50.00"));
+        final ManualBilling billing = ManualBilling.createNew(
+                List.of(existingPosition), new BigDecimal("100.00"), new BigDecimal("100.00"), Vat.zeroVat());
+
+        billing.addPosition(newPosition);
+
+        assertThat(billing.getManualBillingPositions()).containsExactly(existingPosition, newPosition);
+        assertThat(newPosition.getBilling()).isSameAs(billing);
+    }
+
 }

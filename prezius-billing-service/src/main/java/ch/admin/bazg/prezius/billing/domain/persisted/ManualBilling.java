@@ -5,11 +5,13 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import lombok.Builder;
 import lombok.Getter;
 import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 @Getter
@@ -18,6 +20,7 @@ import java.util.List;
 public class ManualBilling extends Billing {
 
     @OneToMany(mappedBy = "billing", cascade = CascadeType.ALL)
+    @OrderBy("positionNumber ASC, id ASC")
     @BatchSize(size = 50)
     protected List<ManualBillingPosition> manualBillingPositions;
 
@@ -32,7 +35,7 @@ public class ManualBilling extends Billing {
             final Vat vat) {
 
         final var manualBilling = new ManualBilling();
-        manualBilling.manualBillingPositions = billingPositions;
+        manualBilling.manualBillingPositions = billingPositions == null ? null : new ArrayList<>(billingPositions);
         manualBilling.billingType = BillingType.MANUAL;
         manualBilling.totalCostNoVat = totalCostNoVat;
         manualBilling.totalCostWithVat = totalCostWithVat;
@@ -47,7 +50,7 @@ public class ManualBilling extends Billing {
       Let Intellij generate new constructors when fields change
     * */
     public ManualBilling(final List<ManualBillingPosition> manualBillingPositions) {
-        this.manualBillingPositions = manualBillingPositions;
+        this.manualBillingPositions = manualBillingPositions == null ? null : new ArrayList<>(manualBillingPositions);
     }
 
     @Override
@@ -68,4 +71,17 @@ public class ManualBilling extends Billing {
                 .toList();
     }
 
+    public void updateTotals(final BigDecimal totalCostNoVat, final BigDecimal totalCostWithVat, final Vat vat) {
+        this.totalCostNoVat = totalCostNoVat;
+        this.totalCostWithVat = totalCostWithVat;
+        this.vat = vat;
+    }
+
+    public void addPosition(final ManualBillingPosition position) {
+        if (this.manualBillingPositions == null) {
+            this.manualBillingPositions = new ArrayList<>();
+        }
+        position.updateBilling(this);
+        this.manualBillingPositions.add(position);
+    }
 }

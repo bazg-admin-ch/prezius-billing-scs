@@ -25,10 +25,14 @@ public class ManualBillingCalculationService {
     }
 
     public static ManualBillingPosition calculate(final FeeRubric feeRubric, final BigDecimal costNoVat, final InvoiceRecipient recipient) {
+        return calculate(0, feeRubric, costNoVat, recipient);
+    }
+
+    public static ManualBillingPosition calculate(final int positionNumber, final FeeRubric feeRubric, final BigDecimal costNoVat, final InvoiceRecipient recipient) {
         final var vat = calculateVat(feeRubric, costNoVat, recipient);
 
         return ManualBillingPosition.createNew(
-                0,
+                positionNumber,
                 feeRubric,
                 costNoVat,
                 calculateCostWithVat(costNoVat, vat),

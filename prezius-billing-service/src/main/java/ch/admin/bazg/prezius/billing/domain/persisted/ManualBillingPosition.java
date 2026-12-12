@@ -87,4 +87,10 @@ public class ManualBillingPosition implements BillingPosition {
     public void updateBilling(final Billing billing) {
         this.billing = (ManualBilling) billing;
     }
+
+    public void updateCost(final BigDecimal costNoVat, final BigDecimal costWithVat, final Vat vat) {
+        this.costNoVat = costNoVat;
+        this.costWithVat = costWithVat;
+        this.vat = vat;
+    }
 }

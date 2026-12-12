@@ -1,0 +1,97 @@
+<qd-dialog data-test-id="e2e-correct-manual-invoice-dialog">
+  @if (errorBannerConfig) {
+    <qd-page-info-banner data-test-id="e2e-correction-error-banner" [config]="errorBannerConfig" />
+  }
+
+  @if (loading) {
+    <qd-spinner data-test-id="e2e-correction-loading" />
+  } @else if (!loadFailed) {
+    @if (mode === 'view') {
+      <qd-section [config]="viewSectionConfig" data-test-id="e2e-section-view-positions">
+        <qd-table data-test-id="e2e-correction-positions-table" [config]="viewTableConfig" [data]="viewTableData" />
+      </qd-section>
+    }
+
+    @if (mode === 'edit') {
+      <qd-section [config]="editSectionConfig" data-test-id="e2e-section-edit-positions">
+        <form [formGroup]="positionsForm">
+          <qd-quick-edit
+            data-test-id="e2e-quick-edit-positions"
+            formArrayName="positions"
+            [config]="quickEditConfig"
+            (fieldBlurred)="onQuickEditFieldBlurred()"
+          />
+        </form>
+        <qd-button-grid>
+          <button
+            type="button"
+            qdButton
+            color="secondary"
+            icon="plus"
+            data-test-id="e2e-btn-add-new-position"
+            (click)="openAddPositionDialog()"
+          >
+            {{ 'i18n.prezius.billing.manual_invoice.correction.add_new_position' | translate }}
+          </button>
+          <button
+            type="button"
+            qdButton
+            color="primary"
+            data-test-id="e2e-btn-save-changes"
+            (click)="saveChanges()"
+            [disabled]="isSaveChangesDisabled"
+          >
+            {{ 'i18n.prezius.billing.manual_invoice.correction.save_changes' | translate }}
+          </button>
+        </qd-button-grid>
+      </qd-section>
+    }
+
+    @if (mode === 'review') {
+      <qd-section [config]="reviewSectionConfig" data-test-id="e2e-section-review-positions">
+        <qd-grid [config]="reviewGridConfig" data-test-id="e2e-correction-positions-grid">
+          <strong qdColumn="2">{{ 'i18n.prezius.billing.manual_invoice.position.rubrik' | translate }}</strong>
+          <strong qdColumn="1">
+            {{ 'i18n.prezius.billing.manual_invoice.correction.amount_old_chf' | translate }}
+          </strong>
+          <strong qdColumn="1">
+            {{ 'i18n.prezius.billing.manual_invoice.correction.amount_new_chf' | translate }}
+          </strong>
+          @for (pos of positions; track pos.rowKey) {
+            <span qdColumn="2" data-test-id="e2e-correction-position-rubrik" [class.changed-value]="pos.isNew">
+              {{ 'i18n.prezius.billing.manual_invoice.position.rubrik.' + pos.feeRubric | translate }}
+            </span>
+            <span qdColumn="1" data-test-id="e2e-correction-position-old-amount">
+              @if (!pos.isNew) {
+                {{ formatAmount(pos.originalCostNoVat) }}
+              }
+            </span>
+            <span
+              qdColumn="1"
+              data-test-id="e2e-correction-position-new-amount"
+              [class.changed-value]="isPositionChanged(pos)"
+            >
+              {{ formatAmount(pos.costNoVat) }}
+            </span>
+          }
+        </qd-grid>
+      </qd-section>
+    }
+  }
+
+  <qd-dialog-action>
+    <button data-test-id="e2e-btn-cancel-correction" qdButton type="button" color="secondary" (click)="closeDialog()">
+      {{ 'i18n.prezius.billing.action.cancel' | translate }}
+    </button>
+    <button
+      data-test-id="e2e-btn-submit-correction"
+      qdButton
+      type="button"
+      color="primary"
+      (click)="submitCorrection()"
+      [disabled]="isSubmitDisabled"
+    >
+      {{ 'i18n.prezius.billing.manual_invoice.correction.submit_changes' | translate }}
+    </button>
+  </qd-dialog-action>
+</qd-dialog>

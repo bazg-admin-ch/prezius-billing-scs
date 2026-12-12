@@ -28,6 +28,9 @@ export class ControlOfficeService {
     this.isNeOnlyReadUser$.subscribe(isNeOnlyReadUser => {
       this.isNeOnlyReadUser = isNeOnlyReadUser;
     });
+    this.isNeOnlyCorrectUser$.subscribe((isNeOnlyCorrectUser: boolean): void => {
+      this.isNeOnlyCorrectUser = isNeOnlyCorrectUser;
+    });
   }
 
   get controlOffices$() {
@@ -60,7 +63,9 @@ export class ControlOfficeService {
 
   private isNeOnlyReadUser$: Observable<boolean> = this.isNeOnlyFor('read');
 
-  private isNeOnlyFor(operation: 'read' | 'update'): Observable<boolean> {
+  private isNeOnlyCorrectUser$: Observable<boolean> = this.isNeOnlyFor('correct');
+
+  private isNeOnlyFor(operation: 'read' | 'update' | 'correct'): Observable<boolean> {
     return combineLatest([
       this.authorizationService.hasRoleForAllPartners({ resource: 'billing', operation, tenant: 'NE' }),
       this.authorizationService.hasRoleForAllPartners({ resource: 'billing', operation, tenant: 'BAZG' }),
@@ -82,4 +87,5 @@ export class ControlOfficeService {
   isCdfcOffice = false;
   isNeOnlyUser = false;
   isNeOnlyReadUser = false;
+  isNeOnlyCorrectUser = false;
 }

@@ -17,6 +17,7 @@ import { QdAuthorizationService } from '@quadrel-enterprise-ui/auth';
 import { FeatureFlagsService } from '../../services/feature-flags.service';
 import { BROWSER_WINDOW, BrowserWindow } from '../../services/browser-window';
 import { CorrectionConfirmationDialogComponent } from './correction-confirmation-dialog/correction-confirmation-dialog.component';
+import { CorrectManualInvoiceDialogComponent } from './correct-manual-invoice-dialog/correct-manual-invoice-dialog.component';
 import { ExternalInvoiceFormComponent } from './external-invoice-form/external-invoice-form.component';
 
 describe('InvoicesComponent', (): void => {
@@ -770,7 +771,21 @@ describe('InvoicesComponent', (): void => {
       });
     });
 
-    it('treeConfig$ includes a cancel secondary action', done => {
+    it('treeConfig$ includes edit and cancel secondary actions in order', done => {
+      component.treeConfig$.pipe(take(1)).subscribe(config => {
+        expect(config.secondaryActions).toHaveLength(2);
+        expect(config.secondaryActions[0].type).toBe('edit');
+        expect(config.secondaryActions[1].type).toBe('cancel');
+        done();
+      });
+    });
+
+    it('when feature flag DFEA_4857_EXTERNAL_INVOICE_AND_PARTIAL_CORRECTION is disabled, then treeConfig$ includes only cancel secondary action', done => {
+      createComponentWithFeatureFlags({
+        DFEA_4475_CORRECTION_OF_BILLINGS: true,
+        DFEA_4857_EXTERNAL_INVOICE_AND_PARTIAL_CORRECTION: false
+      });
+
       component.treeConfig$.pipe(take(1)).subscribe(config => {
         expect(config.secondaryActions).toHaveLength(1);
         expect(config.secondaryActions[0].type).toBe('cancel');
@@ -793,23 +808,42 @@ describe('InvoicesComponent', (): void => {
       });
     });
 
-    it('cancel secondary action is hidden for non MANUAL rows and subrows', done => {
+    it('cancel and edit secondary actions are hidden for non MANUAL rows and subrows', done => {
       component.treeConfig$.pipe(take(1)).subscribe(config => {
-        const isHidden = config.secondaryActions[0].isHidden as (row: any) => boolean;
+        const isEditHidden = config.secondaryActions[0].isHidden as (row: any) => boolean;
+        const isCancelHidden = config.secondaryActions[1].isHidden as (row: any) => boolean;
         expect(
-          isHidden({
+          isCancelHidden({
             billableKind: 'APPLICATION',
             statusEnum: SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated
           })
         ).toBe(true);
         expect(
-          isHidden({
+          isCancelHidden({
             billableKind: 'ORDER',
             statusEnum: SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated
           })
         ).toBe(true);
         expect(
-          isHidden({
+          isCancelHidden({
+            billableKind: undefined,
+            statusEnum: SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated
+          })
+        ).toBe(true);
+        expect(
+          isEditHidden({
+            billableKind: 'APPLICATION',
+            statusEnum: SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated
+          })
+        ).toBe(true);
+        expect(
+          isEditHidden({
+            billableKind: 'ORDER',
+            statusEnum: SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated
+          })
+        ).toBe(true);
+        expect(
+          isEditHidden({
             billableKind: undefined,
             statusEnum: SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated
           })
@@ -827,7 +861,7 @@ describe('InvoicesComponent', (): void => {
       (status: SearchInvoiceResponseItemDto.StatusEnum): void => {
         let isHidden: (row: any) => boolean;
         component.treeConfig$.pipe(take(1)).subscribe(config => {
-          isHidden = config.secondaryActions[0].isHidden as (row: any) => boolean;
+          isHidden = config.secondaryActions[1].isHidden as (row: any) => boolean;
         });
         expect(isHidden({ billableKind: 'MANUAL', statusEnum: status })).toBe(false);
       }
@@ -838,13 +872,67 @@ describe('InvoicesComponent', (): void => {
       (status: SearchInvoiceResponseItemDto.StatusEnum): void => {
         let isHidden: (row: any) => boolean;
         component.treeConfig$.pipe(take(1)).subscribe(config => {
-          isHidden = config.secondaryActions[0].isHidden as (row: any) => boolean;
+          isHidden = config.secondaryActions[1].isHidden as (row: any) => boolean;
         });
         expect(isHidden({ billableKind: 'MANUAL', statusEnum: status })).toBe(true);
       }
     );
 
     it('cancel secondary action is hidden for MANUAL rows with a correction in progress', done => {
+      component.treeConfig$.pipe(take(1)).subscribe(config => {
+        const isHidden = config.secondaryActions[1].isHidden as (row: any) => boolean;
+        expect(
+          isHidden({
+            billableKind: 'MANUAL',
+            statusEnum: SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated,
+            correctionStatusEnum: SearchInvoiceResponseItemDto.CorrectionStatusEnum.Requested
+          })
+        ).toBe(true);
+        expect(
+          isHidden({
+            billableKind: 'MANUAL',
+            statusEnum: SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated,
+            correctionStatusEnum: SearchInvoiceResponseItemDto.CorrectionStatusEnum.Rejected
+          })
+        ).toBe(true);
+        expect(
+          isHidden({
+            billableKind: 'MANUAL',
+            statusEnum: SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated,
+            correctionStatusEnum: SearchInvoiceResponseItemDto.CorrectionStatusEnum.SalesOrderCreated
+          })
+        ).toBe(false);
+        done();
+      });
+    });
+
+    it.each([SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated, SearchInvoiceResponseItemDto.StatusEnum.Paid])(
+      'edit secondary action is visible for MANUAL rows with status %s',
+      (status: SearchInvoiceResponseItemDto.StatusEnum): void => {
+        let isHidden: (row: any) => boolean;
+        component.treeConfig$.pipe(take(1)).subscribe(config => {
+          isHidden = config.secondaryActions[0].isHidden as (row: any) => boolean;
+        });
+        expect(isHidden({ billableKind: 'MANUAL', statusEnum: status })).toBe(false);
+      }
+    );
+
+    it.each([
+      SearchInvoiceResponseItemDto.StatusEnum.Requested,
+      SearchInvoiceResponseItemDto.StatusEnum.Canceled,
+      SearchInvoiceResponseItemDto.StatusEnum.Rejected
+    ])(
+      'edit secondary action is hidden for MANUAL rows with status %s',
+      (status: SearchInvoiceResponseItemDto.StatusEnum): void => {
+        let isHidden: (row: any) => boolean;
+        component.treeConfig$.pipe(take(1)).subscribe(config => {
+          isHidden = config.secondaryActions[0].isHidden as (row: any) => boolean;
+        });
+        expect(isHidden({ billableKind: 'MANUAL', statusEnum: status })).toBe(true);
+      }
+    );
+
+    it('edit secondary action is hidden for MANUAL rows with a correction in progress', done => {
       component.treeConfig$.pipe(take(1)).subscribe(config => {
         const isHidden = config.secondaryActions[0].isHidden as (row: any) => boolean;
         expect(
@@ -877,7 +965,7 @@ describe('InvoicesComponent', (): void => {
       controlOfficeServiceMock.isCdfcOffice = false;
 
       component.treeConfig$.pipe(take(1)).subscribe(config => {
-        const isHidden = config.secondaryActions[0].isHidden as (row: any) => boolean;
+        const isHidden = config.secondaryActions[1].isHidden as (row: any) => boolean;
         expect(
           isHidden({
             billableKind: 'MANUAL',
@@ -925,9 +1013,9 @@ describe('InvoicesComponent', (): void => {
       });
     });
 
-    it('clicking correct secondary action opens correction confirmation dialog', done => {
+    it('clicking cancel secondary action opens correction confirmation dialog', done => {
       component.treeConfig$.pipe(take(1)).subscribe(config => {
-        config.secondaryActions[0].handler({ rowData: { invoiceId: 'inv-id-1' }, index: 0, type: 'cancel' });
+        config.secondaryActions[1].handler({ rowData: { invoiceId: 'inv-id-1' }, index: 0, type: 'cancel' });
         expect(mockDialogService.open).toHaveBeenCalledWith(
           CorrectionConfirmationDialogComponent,
           expect.objectContaining({
@@ -936,6 +1024,89 @@ describe('InvoicesComponent', (): void => {
         );
         done();
       });
+    });
+
+    it('clicking edit secondary action opens correct manual invoice dialog', done => {
+      controlOfficeServiceMock.isNeOnlyUser = true;
+      controlOfficeServiceMock.isNeOnlyCorrectUser = false;
+      component.treeConfig$.pipe(take(1)).subscribe(config => {
+        config.secondaryActions[0].handler({ rowData: { invoiceId: 'inv-id-1' }, index: 0, type: 'edit' });
+        expect(mockDialogService.open).toHaveBeenCalledWith(
+          CorrectManualInvoiceDialogComponent,
+          expect.objectContaining({
+            title: { i18n: 'i18n.prezius.billing.manual_invoice.correction.title' },
+            data: { invoiceId: 'inv-id-1', isNeOnlyUser: false }
+          })
+        );
+        done();
+      });
+    });
+
+    it('when user is NE only for billing correct, then openCorrectInvoiceDialog passes isNeOnlyUser true', (): void => {
+      controlOfficeServiceMock.isNeOnlyUser = false;
+      controlOfficeServiceMock.isNeOnlyCorrectUser = true;
+
+      component.openCorrectInvoiceDialog('inv-id-1');
+
+      expect(mockDialogService.open).toHaveBeenLastCalledWith(
+        CorrectManualInvoiceDialogComponent,
+        expect.objectContaining({
+          data: { invoiceId: 'inv-id-1', isNeOnlyUser: true }
+        })
+      );
+      controlOfficeServiceMock.isNeOnlyCorrectUser = false;
+    });
+
+    it('when correct manual invoice dialog returns success, then fetchInvoices refreshes treeData with updated amount and IN_PROGRESS correctionStatus', (): void => {
+      const initialInvoice: SearchInvoiceResponseItemDto = {
+        ...readJsonFile('response/search_invoices.json')[0],
+        id: 'inv-id-1',
+        billableKind: SearchInvoiceResponseItemDto.BillableKindEnum.Manual,
+        status: SearchInvoiceResponseItemDto.StatusEnum.SalesOrderCreated,
+        totalCostsWithVat: 100,
+        correctionStatus: undefined
+      };
+      const refreshedInvoice: SearchInvoiceResponseItemDto = {
+        ...initialInvoice,
+        totalCostsWithVat: 150,
+        correctionStatus: SearchInvoiceResponseItemDto.CorrectionStatusEnum.Requested
+      };
+      const invoicesSubject: BehaviorSubject<SearchInvoiceResponseItemDto[]> = new BehaviorSubject<
+        SearchInvoiceResponseItemDto[]
+      >([initialInvoice]);
+      (invoiceServiceMock as { invoice$: Observable<SearchInvoiceResponseItemDto[]> }).invoice$ =
+        invoicesSubject.asObservable();
+      invoiceServiceMock.fetchInvoices = jest
+        .fn()
+        .mockImplementation((): Observable<SearchInvoiceResponseItemDto[]> => {
+          invoicesSubject.next([refreshedInvoice]);
+          return of([refreshedInvoice]);
+        });
+
+      fixture = TestBed.createComponent(InvoicesComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      (mockDialogService as { open: jest.Mock }).open = jest.fn().mockReturnValue({ closed: of({ success: true }) });
+
+      component.openCorrectInvoiceDialog('inv-id-1');
+
+      expect(invoiceServiceMock.fetchInvoices).toHaveBeenCalled();
+      const refreshedRows = latestValue(component.treeData$);
+      expect(refreshedRows[0].totalCostWithVat).toBe('CHF 150.00');
+      expect(refreshedRows[0].correctionStatus).toBe(
+        'i18n.prezius.billing.invoices.table.correctionStatus.IN_PROGRESS'
+      );
+    });
+
+    it('when correct manual invoice dialog is cancelled, then fetchInvoices is not called', done => {
+      (invoiceServiceMock.fetchInvoices as jest.Mock).mockClear();
+      (mockDialogService as any).open = jest.fn().mockReturnValue({ closed: of(undefined) });
+
+      component.openCorrectInvoiceDialog('inv-id-1');
+
+      expect(invoiceServiceMock.fetchInvoices).not.toHaveBeenCalled();
+      done();
     });
   });
 
@@ -946,7 +1117,7 @@ describe('InvoicesComponent', (): void => {
       (mockDialogService as any).open = jest.fn().mockReturnValue({ closed: of({ confirmed: true }) });
 
       component.treeConfig$.pipe(take(1)).subscribe(config => {
-        config.secondaryActions[0].handler({ rowData: invoiceRowData, index: 0, type: 'cancel' });
+        config.secondaryActions[1].handler({ rowData: invoiceRowData, index: 0, type: 'cancel' });
 
         expect(invoiceServiceMock.cancelInvoice).toHaveBeenCalledWith('invoice-uuid-123');
         done();
@@ -957,7 +1128,7 @@ describe('InvoicesComponent', (): void => {
       (mockDialogService as any).open = jest.fn().mockReturnValue({ closed: of({ confirmed: true }) });
 
       component.treeConfig$.pipe(take(1)).subscribe(config => {
-        config.secondaryActions[0].handler({ rowData: invoiceRowData, index: 0, type: 'cancel' });
+        config.secondaryActions[1].handler({ rowData: invoiceRowData, index: 0, type: 'cancel' });
 
         expect(invoiceServiceMock.fetchInvoices).toHaveBeenCalled();
         done();
@@ -968,7 +1139,7 @@ describe('InvoicesComponent', (): void => {
       (mockDialogService as any).open = jest.fn().mockReturnValue({ closed: of(undefined) });
 
       component.treeConfig$.pipe(take(1)).subscribe(config => {
-        config.secondaryActions[0].handler({ rowData: invoiceRowData, index: 0, type: 'cancel' });
+        config.secondaryActions[1].handler({ rowData: invoiceRowData, index: 0, type: 'cancel' });
 
         expect(invoiceServiceMock.cancelInvoice).not.toHaveBeenCalled();
         done();

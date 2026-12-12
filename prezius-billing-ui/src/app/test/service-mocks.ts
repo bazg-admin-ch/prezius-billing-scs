@@ -57,7 +57,8 @@ export const mockInvoiceService: Partial<InvoicesService> = {
 };
 
 export const mockControlOfficeService: Partial<ControlOfficeService> = {
-  controlOffices$: new BehaviorSubject(readJsonFile('response/get_offices.json'))
+  controlOffices$: new BehaviorSubject(readJsonFile('response/get_offices.json')),
+  isNeOnlyCorrectUser: false
 };
 
 export const mockAnalysisBillingService: Partial<AnalysisBillingService> = {

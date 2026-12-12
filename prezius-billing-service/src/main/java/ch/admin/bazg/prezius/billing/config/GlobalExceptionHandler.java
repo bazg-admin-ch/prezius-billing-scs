@@ -6,6 +6,7 @@ import ch.admin.bit.jeap.starter.application.web.FrontendRouteRedirectExceptionH
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -46,18 +47,18 @@ public class GlobalExceptionHandler extends FrontendRouteRedirectExceptionHandle
 
     @ExceptionHandler(PreziusNotFoundException.class)
     public ResponseEntity<Object> handlePreziusNotFoundException(final PreziusNotFoundException preziusNotFoundException) {
-        log.error(REST_CALL_EXCEPTION_MESSAGE, preziusNotFoundException);
+        log.info(REST_CALL_EXCEPTION_MESSAGE, preziusNotFoundException);
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(preziusNotFoundException.getMessage());
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Object> handleConstraintViolationException(final ConstraintViolationException constraintViolationException) {
-        log.error(REST_CALL_EXCEPTION_MESSAGE, constraintViolationException);
+        log.info(REST_CALL_EXCEPTION_MESSAGE, constraintViolationException);
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(constraintViolationException.getMessage());
     }
 
-    @ExceptionHandler(PreziusBusinessLogicException.class)
-    public ResponseEntity<Object> handlePreziusBusinessLogicException(final PreziusBusinessLogicException exception) {
+    @ExceptionHandler({PreziusBusinessLogicException.class, OptimisticLockingFailureException.class})
+    public ResponseEntity<Object> handleConflictException(final RuntimeException exception) {
         log.info(REST_CALL_EXCEPTION_MESSAGE, exception);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(exception.getMessage());
     }

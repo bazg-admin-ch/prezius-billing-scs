@@ -4,15 +4,20 @@ import ch.admin.bazg.pajar.infrastructure.kafka.event.PajarCreateSalesOrderComma
 import ch.admin.bazg.prezius.billing.application.exception.CorrectionBusinessIdCollisionException;
 import ch.admin.bazg.prezius.billing.application.ports.in.usecase.CancelExpiredInvoicesUseCase;
 import ch.admin.bazg.prezius.billing.application.ports.in.usecase.CancelSingleInvoiceUseCase;
+import ch.admin.bazg.prezius.billing.application.ports.in.usecase.CorrectManualInvoiceUseCase;
 import ch.admin.bazg.prezius.billing.common.ITBase;
 import ch.admin.bazg.prezius.billing.common.generators.InvoiceItemGenerator;
 import ch.admin.bazg.prezius.billing.domain.BillableKind;
+import ch.admin.bazg.prezius.billing.domain.FeeRubric;
 import ch.admin.bazg.prezius.billing.domain.Invoice;
 import ch.admin.bazg.prezius.billing.domain.InvoiceCorrection;
 import ch.admin.bazg.prezius.billing.domain.InvoiceCorrectionStatus;
 import ch.admin.bazg.prezius.billing.domain.InvoiceGenerator;
 import ch.admin.bazg.prezius.billing.domain.InvoiceStatus;
 import ch.admin.bazg.prezius.billing.domain.domainservice.BusinessIdGenerator;
+import ch.admin.bazg.prezius.billing.domain.persisted.ManualBilling;
+import ch.admin.bazg.prezius.billing.domain.persisted.ManualBillingPosition;
+import ch.admin.bazg.prezius.billing.domain.persisted.Vat;
 import ch.admin.bazg.prezius.common.authorization.AuthorizationInfo;
 import ch.admin.bazg.prezius.common.domain.order.ControlOffice;
 import ch.admin.bazg.prezius.event.application.canceled.v1.ApplicationCanceledReferences;
@@ -44,6 +49,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.ReflectionUtils;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -93,9 +100,11 @@ class InvoiceCorrectionRetryIT extends ITBase {
 
     private final CancelSingleInvoiceUseCase cancelSingleInvoiceUseCase;
     private final CancelExpiredInvoicesUseCase cancelExpiredInvoicesUseCase;
+    private final CorrectManualInvoiceUseCase correctManualInvoiceUseCase;
     private final DeferredMessageRepository deferredMessageRepository;
     private final JdbcTemplate jdbcTemplate;
     private final ApplicationContext applicationContext;
+    private final PlatformTransactionManager transactionManager;
 
     @DynamicPropertySource
     static void configurePostgres(final DynamicPropertyRegistry registry) {
@@ -131,6 +140,54 @@ class InvoiceCorrectionRetryIT extends ITBase {
         final Invoice updated = assertCancellation(invoice);
         assertThat(updated.getCorrection().getBusinessId()).isEqualTo(FIRST_ID);
         assertThat(updated.getCancelReason()).isEqualTo("Collision recovery");
+        assertThat(deferredMessageRepository.findAll()).extracting(DeferredMessage::getTopic)
+                .containsExactly(PajarCreateSalesOrderCommand.TypeRef.DEFAULT_TOPIC);
+    }
+
+    @Test
+    void givenCorrectionBusinessIdCollision_whenCorrectingManualInvoice_thenRegenerateAndCommitCorrection() {
+        storeUsedCorrectionBusinessId();
+        final List<ManualBillingPosition> positions = List.of(
+                ManualBillingPosition.createNew(1, FeeRubric.HALLMARKING, new BigDecimal("100.00")));
+        final ManualBilling manualBilling = ManualBilling.createNew(
+                positions, new BigDecimal("100.00"), new BigDecimal("100.00"), Vat.zeroVat());
+        final Invoice invoice = storageHelper.store(InvoiceGenerator.generate(i -> i
+                .status(InvoiceStatus.SALES_ORDER_CREATED)
+                .billableKind(BillableKind.MANUAL)
+                .office(ControlOffice.BAZG)
+                .sapSalesOrderId("SAP-CORRECTION")
+                .invoiceItems(List.of(InvoiceItemGenerator.generateForManual(b -> b.billing(manualBilling))))));
+        final CorrectManualInvoiceUseCase.Input input = new CorrectManualInvoiceUseCase.Input(
+                invoice.getId(),
+                invoice.getVersion(),
+                List.of(new CorrectManualInvoiceUseCase.Input.UpdatedPositionInput(
+                        positions.getFirst().getId(), new BigDecimal("120.00"))),
+                List.of(),
+                AuthorizationInfo.createCanAccessAll(),
+                true
+        );
+
+        try (final var generator = mockStatic(BusinessIdGenerator.class)) {
+            generator.when(() -> BusinessIdGenerator.generateCorrectionBusinessId(anyString(), any()))
+                    .thenReturn(USED_ID, FIRST_ID);
+
+            correctManualInvoiceUseCase.process(input);
+
+            generator.verify(() -> BusinessIdGenerator.generateCorrectionBusinessId(anyString(), any()), times(2));
+        }
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            final Invoice corrected = invoiceRepository.findById(invoice.getId()).orElseThrow();
+            assertThat(corrected.getCorrection().getBusinessId()).isEqualTo(FIRST_ID);
+            assertThat(corrected.getCorrection().getStatus()).isEqualTo(InvoiceCorrectionStatus.REQUESTED);
+            assertThat(corrected.getManualBillingPositions().getFirst().getPrice()).isEqualByComparingTo(new BigDecimal("120.00"));
+            assertThat(corrected.getCorrection().getPositionCorrectionSnapshot().updatedPositions())
+                    .singleElement()
+                    .satisfies(position -> {
+                        assertThat(position.previousAmountWithVat()).isEqualByComparingTo(new BigDecimal("100.00"));
+                        assertThat(position.newAmountWithVat()).isEqualByComparingTo(new BigDecimal("120.00"));
+                    });
+        });
         assertThat(deferredMessageRepository.findAll()).extracting(DeferredMessage::getTopic)
                 .containsExactly(PajarCreateSalesOrderCommand.TypeRef.DEFAULT_TOPIC);
     }

@@ -410,7 +410,7 @@ public class Invoice {
         return new PositionCorrectionSnapshot(updatedPositions);
     }
 
-    private boolean hasCorrection() {
+    public boolean hasCorrection() {
         return this.correction != null && this.correction.hasCorrection();
     }
 
@@ -485,6 +485,21 @@ public class Invoice {
                 .flatMap(manualBilling -> manualBilling.getManualBillingPositions().stream())
                 .filter(position -> position.getFeeRubric() == feeRubric)
                 .toList();
+    }
+
+    public List<ManualBillingPosition> getManualBillingPositions() {
+        return getBillingsOrEmpty().stream()
+                .filter(ManualBilling.class::isInstance)
+                .map(ManualBilling.class::cast)
+                .flatMap(manualBilling -> manualBilling.getManualBillingPositions().stream())
+                .toList();
+    }
+
+    public Optional<ManualBilling> getManualBilling() {
+        return getBillingsOrEmpty().stream()
+                .filter(ManualBilling.class::isInstance)
+                .map(ManualBilling.class::cast)
+                .findFirst();
     }
 
     private void transitionToStatusIfAllowed(final InvoiceStatus targetStatus) {

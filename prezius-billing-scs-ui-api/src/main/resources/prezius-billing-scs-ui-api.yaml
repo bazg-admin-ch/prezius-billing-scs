@@ -251,6 +251,106 @@ paths:
       responses:
         "204":
           description: Invoice successfully cancelled
+  /ui-api/invoices/{invoiceId}/positions:
+    get:
+      operationId: getManualInvoicePositions
+      tags:
+        - ManualInvoicePositions
+      summary: Get the positions of a manual invoice
+      description: >
+        Returns the positions of a manual invoice together with the current
+        invoice version, to be used as input of the correction of the invoice
+        (POST /ui-api/invoices/{invoiceId}/corrections).
+        Requires the billing correct permission for the invoice's tenant
+        (`prezius_@billing_#correct` or the tenant-qualified role).
+        Business-partner-scoped roles are not sufficient.
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          description: Identifier of the manual invoice
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Positions of the invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualInvoicePositionsResponseDto"
+        "401":
+          description: Authentication required
+        "403":
+          description: Missing correction permission or invoice tenant access
+        "404":
+          description: Invoice not found
+        "409":
+          description: The invoice is not a manual invoice
+  /ui-api/invoices/{invoiceId}/corrections:
+    post:
+      operationId: correctManualInvoice
+      tags:
+        - ManualInvoiceCorrections
+      summary: Correct a manual invoice
+      description: >
+        Updates existing positions and/or adds new positions to a manual
+        invoice, recalculates its totals and requests the corresponding
+        correction in Pajar/SAP.
+
+        Requires the billing correct permission for the invoice's tenant
+        (`prezius_@billing_#correct` or the tenant-qualified role).
+        Business-partner-scoped roles are not sufficient.
+        For NE-only employees (users without BAZG billing correct access),
+        only HALLMARKING positions may be updated or added.
+
+        A canceled invoice, a pending original sales order, or an existing
+        correction in REQUESTED or REJECTED prevents a new correction.
+
+        The changes are applied locally in the same transaction in which
+        the correction is queued. Acceptance does not mean that SAP has
+        successfully processed the correction.
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          description: Identifier of the manual invoice to correct
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CorrectManualInvoiceRequestDto"
+            example:
+              invoiceVersion: 12
+              updatedPositions:
+                - positionId: "d3610c64-fb20-4e7d-9201-e25eacfc7b11"
+                  costNoVat: 120.00
+              newPositions:
+                - feeRubric: HALLMARKING
+                  costNoVat: 30.00
+      responses:
+        "202":
+          description: >
+            Local changes saved and the correction queued for processing.
+        "400":
+          description: Malformed request
+        "401":
+          description: Authentication required
+        "403":
+          description: Missing correction permission or invoice tenant access
+        "404":
+          description: Invoice or referenced invoice position not found
+        "409":
+          description: >
+            Invoice version conflict or business rule violation, including
+            an ineligible invoice state, an unresolved correction, or a
+            fee rubric not permitted for the invoice.
+        "422":
+          description: Request field validation failed
   /ui-api/invoices:
     get:
       tags:
@@ -1162,3 +1262,108 @@ components:
           type: string
         templated:
           type: boolean
+    ManualInvoicePositionsResponseDto:
+      type: object
+      additionalProperties: false
+      required:
+        - invoiceVersion
+        - positions
+      properties:
+        invoiceVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Current invoice version; to be passed as invoiceVersion of the correction request.
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManualInvoicePositionDto"
+    ManualInvoicePositionDto:
+      type: object
+      additionalProperties: false
+      required:
+        - positionId
+        - feeRubric
+        - costNoVat
+        - costWithVat
+      properties:
+        positionId:
+          type: string
+          format: uuid
+          description: Persistent ID of the manual billing position (as expected in updatedPositions of the correction request).
+        feeRubric:
+          $ref: "#/components/schemas/FeeRubric"
+        costNoVat:
+          type: number
+          format: decimal
+        costWithVat:
+          type: number
+          format: decimal
+    CorrectManualInvoiceRequestDto:
+      type: object
+      additionalProperties: false
+      description: >
+        Contains only changed and newly added positions.
+        Existing positions omitted from updatedPositions remain unchanged.
+        At least one actual change or addition is required.
+      required:
+        - invoiceVersion
+        - updatedPositions
+        - newPositions
+      properties:
+        invoiceVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >
+            Invoice version returned when the displayed positions were
+            loaded. Must match the stored invoice version.
+        updatedPositions:
+          type: array
+          description: >
+            Existing positions whose amounts should change.
+            Position IDs must be unique and belong to this invoice.
+            May be empty if new positions are provided.
+          items:
+            $ref: "#/components/schemas/UpdatedManualInvoicePositionDto"
+        newPositions:
+          type: array
+          description: >
+            Additional positions to create.
+            May be empty if existing positions are changed.
+          items:
+            $ref: "#/components/schemas/NewManualInvoicePositionDto"
+    UpdatedManualInvoicePositionDto:
+      type: object
+      additionalProperties: false
+      required:
+        - positionId
+        - costNoVat
+      properties:
+        positionId:
+          type: string
+          format: uuid
+          description: >
+            Persistent ID of an existing manual billing position,
+            not an InvoiceItem ID.
+        costNoVat:
+          type: number
+          format: decimal
+          minimum: 0
+          description: >
+            New absolute amount without VAT, not a difference.
+            The existing fee rubric remains unchanged.
+    NewManualInvoicePositionDto:
+      type: object
+      additionalProperties: false
+      required:
+        - feeRubric
+        - costNoVat
+      properties:
+        feeRubric:
+          $ref: "#/components/schemas/FeeRubric"
+        costNoVat:
+          type: number
+          format: decimal
+          exclusiveMinimum: 0
+          description: Amount without VAT (must be greater than 0)

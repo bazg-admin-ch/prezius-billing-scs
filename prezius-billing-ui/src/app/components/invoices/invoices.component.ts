@@ -42,6 +42,11 @@ import {
   ExternalInvoiceFormData
 } from './external-invoice-form/external-invoice-form.component';
 import { CorrectionConfirmationDialogComponent } from './correction-confirmation-dialog/correction-confirmation-dialog.component';
+import {
+  CorrectManualInvoiceDialogComponent,
+  CorrectManualInvoiceDialogData,
+  CorrectManualInvoiceDialogResult
+} from './correct-manual-invoice-dialog/correct-manual-invoice-dialog.component';
 import { TranslatePipe } from '@ngx-translate/core';
 import { BROWSER_WINDOW } from '../../services/browser-window';
 
@@ -156,6 +161,9 @@ export class InvoicesComponent implements OnInit {
   }
   get isNeOnlyReadUser(): boolean {
     return this.controlOfficeService.isNeOnlyReadUser;
+  }
+  get isNeOnlyCorrectUser(): boolean {
+    return this.controlOfficeService.isNeOnlyCorrectUser;
   }
   get isCdfcOffice(): boolean {
     return this.controlOfficeService.isCdfcOffice;
@@ -376,6 +384,26 @@ export class InvoicesComponent implements OnInit {
       });
   }
 
+  public openCorrectInvoiceDialog(invoiceId: string): void {
+    const data: CorrectManualInvoiceDialogData = {
+      invoiceId,
+      isNeOnlyUser: this.isNeOnlyCorrectUser
+    };
+    const config: QdDialogConfig = {
+      title: { i18n: 'i18n.prezius.billing.manual_invoice.correction.title' },
+      dialogSize: QdDialogSize.Default,
+      data
+    };
+    this.dialogService
+      .open(CorrectManualInvoiceDialogComponent, config)
+      .closed.pipe(take(1))
+      .subscribe((result: CorrectManualInvoiceDialogResult | undefined): void => {
+        if (result?.success) {
+          this.invoiceService.fetchInvoices().subscribe();
+        }
+      });
+  }
+
   private setTreeData(): void {
     this.treeData$ = combineLatest([this.invoiceService.invoice$, this.correctionFeatureEnabled$]).pipe(
       map(([invoices, featureEnabled]) =>
@@ -452,6 +480,15 @@ export class InvoicesComponent implements OnInit {
       secondaryActions:
         featureEnabled && canCancelInvoices
           ? [
+              ...(manualInvoiceFeatureEnabled
+                ? [
+                    {
+                      type: 'edit',
+                      isHidden: row => this.isEditActionHidden(row),
+                      handler: data => this.openCorrectInvoiceDialog(String(data.rowData.invoiceId))
+                    }
+                  ]
+                : []),
               {
                 type: 'cancel',
                 isHidden: row => this.isCancelActionHidden(row),
@@ -476,6 +513,13 @@ export class InvoicesComponent implements OnInit {
       correctionStatus === SearchInvoiceResponseItemDto.CorrectionStatusEnum.Requested ||
       correctionStatus === SearchInvoiceResponseItemDto.CorrectionStatusEnum.Rejected
     );
+  }
+
+  private isEditActionHidden(row: QdTreeDataRow<treeHeaders>): boolean {
+    const status: SearchInvoiceResponseItemDto.StatusEnum | undefined =
+      (row.statusEnum as SearchInvoiceResponseItemDto.StatusEnum | undefined) ??
+      (row.status as SearchInvoiceResponseItemDto.StatusEnum | undefined);
+    return this.isCancelActionHidden(row) || status === SearchInvoiceResponseItemDto.StatusEnum.Rejected;
   }
 
   private getServiceLabel(billableKind?: 'APPLICATION' | 'ORDER' | 'MANUAL' | 'REGISTRATION'): string {

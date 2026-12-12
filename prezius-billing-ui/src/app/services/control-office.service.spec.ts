@@ -16,7 +16,7 @@ interface BillingRoles {
 
 function createControlOfficeServiceWithBillingRoles(
   roles: BillingRoles,
-  operation: 'read' | 'update' = 'update'
+  operation: 'read' | 'update' | 'correct' = 'update'
 ): ControlOfficeService {
   const hasRoleForAllPartners = (roleFilter: QdRoleFilter): Observable<boolean> => {
     if (roleFilter.resource !== 'billing' || roleFilter.operation !== operation) {
@@ -141,6 +141,53 @@ describe('ControlOfficeService isNeOnlyReadUser', (): void => {
     );
 
     expect(service.isNeOnlyReadUser).toBe(false);
+  });
+});
+
+describe('ControlOfficeService isNeOnlyCorrectUser', (): void => {
+  it('when user has billing correct role only for tenant NE, then user is NE only correct user', (): void => {
+    const service: ControlOfficeService = createControlOfficeServiceWithBillingRoles(
+      { hasNeRole: true, hasBazgRole: false, hasTenantlessRole: false },
+      'correct'
+    );
+
+    expect(service.isNeOnlyCorrectUser).toBe(true);
+  });
+
+  it('when user has billing correct role only for tenant BAZG, then user is not NE only correct user', (): void => {
+    const service: ControlOfficeService = createControlOfficeServiceWithBillingRoles(
+      { hasNeRole: false, hasBazgRole: true, hasTenantlessRole: false },
+      'correct'
+    );
+
+    expect(service.isNeOnlyCorrectUser).toBe(false);
+  });
+
+  it('when user has billing correct roles for tenants NE and BAZG, then user is not NE only correct user', (): void => {
+    const service: ControlOfficeService = createControlOfficeServiceWithBillingRoles(
+      { hasNeRole: true, hasBazgRole: true, hasTenantlessRole: false },
+      'correct'
+    );
+
+    expect(service.isNeOnlyCorrectUser).toBe(false);
+  });
+
+  it('when user has tenant-less billing correct role, then user is not NE only correct user', (): void => {
+    const service: ControlOfficeService = createControlOfficeServiceWithBillingRoles(
+      { hasNeRole: true, hasBazgRole: false, hasTenantlessRole: true },
+      'correct'
+    );
+
+    expect(service.isNeOnlyCorrectUser).toBe(false);
+  });
+
+  it('when user has only billing update role for tenant NE, then user is not NE only correct user', (): void => {
+    const service: ControlOfficeService = createControlOfficeServiceWithBillingRoles(
+      { hasNeRole: true, hasBazgRole: false, hasTenantlessRole: false },
+      'update'
+    );
+
+    expect(service.isNeOnlyCorrectUser).toBe(false);
   });
 });
 

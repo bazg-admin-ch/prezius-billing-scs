@@ -19,6 +19,10 @@ api/get-order-id-by-order-business-id-uiapi.service.ts
 api/get-order-id-by-order-business-id-uiapi.serviceInterface.ts
 api/invoice.service.ts
 api/invoice.serviceInterface.ts
+api/manual-invoice-corrections.service.ts
+api/manual-invoice-corrections.serviceInterface.ts
+api/manual-invoice-positions.service.ts
+api/manual-invoice-positions.serviceInterface.ts
 api/manual-invoice.service.ts
 api/manual-invoice.serviceInterface.ts
 api/search-invoices.service.ts
@@ -48,6 +52,7 @@ model/cancel-invoice-request.ts
 model/complaint-input.ts
 model/configuration-dto.ts
 model/control-office.ts
+model/correct-manual-invoice-request-dto.ts
 model/create-manual-invoice-item-request-positions-inner.ts
 model/create-manual-invoice-item-request.ts
 model/external-invoice-recipient-request-dto.ts
@@ -67,7 +72,10 @@ model/hourly-rate-price-dto.ts
 model/invoice-item-dto.ts
 model/invoice-public-rest-dto.ts
 model/link.ts
+model/manual-invoice-position-dto.ts
+model/manual-invoice-positions-response-dto.ts
 model/models.ts
+model/new-manual-invoice-position-dto.ts
 model/order-input.ts
 model/order-type.ts
 model/pajar-invoice-paid-event-request.ts
@@ -78,6 +86,7 @@ model/service-urls-response-dto.ts
 model/update-analysis-fee-request-body-ui-rest-dto.ts
 model/update-analysis-fee-response-body-ui-rest-dto.ts
 model/update-analysis-position-fee-fee-request-dto.ts
+model/updated-manual-invoice-position-dto.ts
 model/vat-dto.ts
 model/vat-public-rest-dto.ts
 param.ts
